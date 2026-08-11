@@ -47,3 +47,8 @@ contact:
   affiliation: Nanyang Technological University, Singapore
   orcid: https://orcid.org/0000-0001-6506-4513
   email: chenzi.xu@ntu.edu.sg
+doi: 10.5281/zenodo.21889527
+identifiers:
+- type: doi
+  value: 10.5281/zenodo.21889526
+  description: Concept DOI — always resolves to the latest version
