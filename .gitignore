@@ -1,0 +1,25 @@
+# Apple
+.DS_Store
+
+# R
+.Rhistory
+.Rapp.history
+.RData
+.Ruserdata
+.Rproj.user/
+*_cache/
+*.utf8.md
+*.knit.md
+
+# Python
+__pycache__/
+*.pyc
+.conda/
+.venv/
+
+# Word lock files
+~$*.docx
+
+# Generated HTML from Rmd/Quarto/pandoc (keep sources, not builds)
+script4proposal.html
+ManyTones_LBQ_English.html

@@ -1,0 +1,26 @@
+# Treat media and office documents as binary
+*.wav binary
+*.WAV binary
+*.flac binary
+*.png binary
+*.jpg binary
+*.pdf binary
+*.docx binary
+*.xlsx binary
+*.rds binary
+
+# Normalize line endings for text sources
+*.praat text
+*.R text
+*.py text
+*.md text
+*.csv text
+
+# The v4 stimulus set in 02_Materials is checksummed (checksums.sha256) — keep
+# every file byte-exact, no line-ending normalization, so `shasum -c` passes on
+# any clone
+02_Materials/** -text
+
+# Raw experiment exports are immutable — preserve their original bytes
+# (PsychoPy writes CRLF; do not normalize)
+06_Analysis/data/raw/** -text
