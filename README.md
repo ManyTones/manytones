@@ -11,6 +11,9 @@
 ![](https://img.shields.io/badge/R-4.3%2B-blue)
 ![](https://img.shields.io/badge/Python-3.9%2B-blue)
 ![](https://img.shields.io/badge/Audio-Research%20use%20only-orange)
+<!-- Zenodo DOI badge — replace once this release is archived on Zenodo:
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.XXXXXXX.svg)](https://doi.org/10.5281/zenodo.XXXXXXX)
+-->
 
 ManyTones studies how listeners perceive fundamental-frequency (f0)
 perturbations in speech: a /ti/ syllable whose onset f0 is shifted by ±ΔF Hz
@@ -66,4 +69,8 @@ A repo-wide license should be decided before the repository goes public.
 
 # Citation
 
-*To be added — author list and paper/preprint reference forthcoming.*
+See [CITATION.cff](CITATION.cff), generated from the contributor list in
+[08_Credit](08_Credit) — regenerate it with
+`python 08_Credit/generate_citation_cff.py` after any author change. A
+paper/preprint reference will be added once available.
+
