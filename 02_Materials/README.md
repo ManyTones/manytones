@@ -6,7 +6,7 @@
 ![](https://img.shields.io/badge/Audio-Restricted-orange)
 
 Praat scripts and generated audio for the ManyTones v4 pitch-matching
-experiment, plus the language background questionnaire. Every stimulus heard by a participant in the main task and the
+experiment. The participant-facing survey lives in `../03_Translations/`. Every stimulus heard by a participant in the main task and the
 practice phase is derived from a **single baseline recording** by a
 deterministic PSOLA pipeline, so the whole set regenerates from one command.
 
@@ -33,8 +33,6 @@ examples were re-levelled after the pilot; see "What was changed").
 ├── practice/                        # 6 wav — practice-phase stimuli
 ├── headphones/                      # 20 flac — Huggins-pitch screening (third-party)
 ├── met/                             # 54 flac — Musical Ear Test (third-party)
-├── survey/
-│   └── ManyTones_LBQ_English.md     # language background questionnaire (LBQ)
 ├── stimulus_manifest.csv            # one row per ManyTones file: parameters, deployed path, SHA-256
 ├── headphone_check_manifest.csv     # one row per headphone-check file: levels, gains, upstream names, SHA-256
 ├── met_manifest.csv                 # one row per Musical Ear Test file: levels, gains, upstream names, SHA-256
@@ -142,6 +140,7 @@ as `assets/audio/response_di/`, and `practice/` as `assets/audio/practice/`.
   (`catch_stim`, `catch_stim_right`). These are sentinel names handled by the
   experiment code, not audio files, and have no counterpart in this archive.
 - **Survey materials.** Separately sourced; not part of this stimulus set.
+  See `../03_Translations/`.
 
 ## Screening instruments — `headphones/` and `met/`
 

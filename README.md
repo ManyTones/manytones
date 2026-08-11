@@ -28,10 +28,11 @@ For information about individual files, see the README.md within each folder.
 
 `02_Materials`: stimulus materials — the checksummed v4 stimulus set
 (targets, response tokens, practice, screening audio), the Praat generation
-scripts, per-file manifests, and the language background questionnaire.
+scripts, and per-file manifests.
 
-`03_Translations`: translated participant-facing materials (instructions,
-consent, questionnaire), one subfolder per language community.
+`03_Translations`: the participant-facing survey (information sheet,
+consent, background questionnaire) in every language, one subfolder per
+language community, with English as the reference.
 
 `04_Procedure`: the experiment itself — the current jsPsych implementation
 and archived PsychoPy/PsychoJS versions, with deployment notes. *(to be added)*
