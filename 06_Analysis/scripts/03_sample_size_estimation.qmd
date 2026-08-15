@@ -37,36 +37,78 @@ xdata <- read_csv(here::here("data", "derived", "data_after_exclusion.csv"))
 
 # Simulating data based on model parameters
 
-Based on the estimated values the difference between Δf0 = -20 ms and -20 ms (#.# Hz \[95% CrI: #.#-#.# Hz\]), alongside the estimated variance components (random intercepts, random slopes, and correlation between them), we generated 100 datasets with these properties for a range of sample sizes \[20-80\]. For each simulation, we fitted a model as specified in (1) to the data and estimated the Bayes Factor for the critical coefficient being larger than point-zero, using the Savage-Dickey density ratio implemented in the bayestestR packages (Makowski et al. 2019 The Savage-Dickey density ratio (e.g. Dickey & Lientz 1970, Wagenmakers et al. 2010) relates the amount of evidence (the density of posterior samples) at point-zero for the model based on the priors only (i.e. before seeing the data) to the amount of evidence for the model based on both priors and likelihood (i.e. after seeing the data) (Liao et al. 2021). The Savage-Dickey method lets us assess evidence for and against a null hypothesis using Bayes Factor (BF) and is particularly suited for nested models, especially when models only differ with respect to one parameter.
+Based on the critical contrast implied by the full pilot model (Q1_mono_model, fitted to all N = 3972 pilot observations; Δf0 = -10 vs +10 Hz at Δt = 140 ms), alongside the implied variance components (random intercepts, random slopes, and correlation between them), we generated 200 datasets with these properties for a range of sample sizes \[25-75\]. To propagate the uncertainty of the pilot estimates into the design analysis, each simulated dataset uses one joint draw from the posterior of these parameters rather than their point estimates. The residual SD is drawn from the posterior of the two-condition model (model_simple_df0) fitted to the two cells of the critical contrast only, so that no homogeneity-of-variance assumption across cells is introduced. For each simulation, we fitted a model to the data and estimated the Bayes Factor for the critical coefficient being larger than point-zero, using the Savage-Dickey density ratio implemented in the bayestestR packages (Makowski et al. 2019 The Savage-Dickey density ratio (e.g. Dickey & Lientz 1970, Wagenmakers et al. 2010) relates the amount of evidence (the density of posterior samples) at point-zero for the model based on the priors only (i.e. before seeing the data) to the amount of evidence for the model based on both priors and likelihood (i.e. after seeing the data) (Liao et al. 2021). The Savage-Dickey method lets us assess evidence for and against a null hypothesis using Bayes Factor (BF) and is particularly suited for nested models, especially when models only differ with respect to one parameter.
 
 ```{r}
 #| label: parameter_extraction
 
-# NOTE: currently still based on the gaussian models. needs to be updated if we go with the student error terms
-
-# load in model
+# load in models
+# model_simple_df0 (N = 131): source of the intercept and of the residual SD
+# (fitted to the two cells of the critical contrast only, so cell-specific)
 xmdl <- readRDS(here::here("models", "model_simple_df0.rds"))
+
+# Q1_mono_model (N = 3972): source of the fixed effect and the by-participant
+# variance components. In model_simple_df0 these are essentially unidentified
+# (random slope SD 95% CrI [0.008, 0.479]; intercept-slope correlation
+# [-0.93, +0.96]); the full model pins them down tightly, and its implied
+# point values are close to the ones used before (beta 0.235 vs 0.229).
+xmdl_full <- readRDS(here::here("models", "Q1_mono_model.rds"))
 
 # intercept
 intercept = fixef(xmdl)[[1]]
 
-# effect magnitude between conditions
-beta = fixef(xmdl)[[2]]
+# residual sd: posterior draws instead of the point estimate
+sigma_draws <- as_draws_df(xmdl, variable = "sigma")$sigma
 
-# get random effects
-vc <- as.data.frame(VarCorr(xmdl))
+# Derive the implied parameters of the critical contrast (delta_f = -10 vs
+# +10 Hz at delta_t = 140 ms) from Q1_mono_model: for each posterior draw,
+# simulate hypothetical new participants from the fitted random-effect
+# distribution and predict both cells of the contrast. Keeping one row per
+# posterior draw (rather than collapsing to point estimates) lets each
+# simulated dataset below use one joint draw, so the uncertainty of the pilot
+# estimates is propagated into the design analysis.
 
-# get random intercept sd
-ran_int = vc$participantID.sd.Estimate[1]
+n_new   <- 1000   # hypothetical new participants per draw
+n_draws <- 2000   # posterior draws
 
-# get random slope sd
-ran_slope = vc$participantID.sd.Estimate[2]
+f_levels <- sort(unique(xmdl_full$data$delta_f_raw_st_o))
+f_lo <- f_levels[4]   # -10 Hz (-1.194 st)
+f_hi <- f_levels[6]   # +10 Hz (+1.117 st)
 
-# get cor between intercept and slope
-ran_cor = vc$participantID.cor.Estimate.Intercept[2]
+newdat <- expand_grid(
+  participantID = paste0("new_", seq_len(n_new)),
+  delta_f_raw_st_o = c(f_lo, f_hi),
+  delta_t_o = 140
+)
 
-# get resiudal sd
-sigma = vc$residual__.sd.Estimate[1]
+draw_ids <- sample(ndraws(xmdl_full), n_draws)
+
+ep <- posterior_epred(
+  xmdl_full, newdata = newdat, draw_ids = draw_ids,
+  allow_new_levels = TRUE, sample_new_levels = "gaussian"
+)
+
+lo <- ep[, newdat$delta_f_raw_st_o == f_lo]
+hi <- ep[, newdat$delta_f_raw_st_o == f_hi]
+
+contrast <- hi - lo        # per draw x participant
+cellmean <- (hi + lo) / 2
+
+# joint posterior of the simulation parameters (one row per draw)
+par_draws <- tibble(
+  beta      = rowMeans(contrast),
+  ran_int   = apply(cellmean, 1, sd),
+  ran_slope = apply(contrast, 1, sd),
+  ran_cor   = sapply(seq_len(n_draws), function(i) cor(cellmean[i, ], contrast[i, ])),
+  sigma     = sample(sigma_draws, n_draws, replace = TRUE)
+)
+
+# posterior medians (used only for the sanity check below)
+beta      = median(par_draws$beta)
+ran_int   = median(par_draws$ran_int)
+ran_slope = median(par_draws$ran_slope)
+ran_cor   = median(par_draws$ran_cor)
+sigma     = median(par_draws$sigma)
 
 ```
 
@@ -110,7 +152,6 @@ df <-   add_random(subject = subj_n) |>
 df
 }
 
-
 ## sanity check
 my_sim_data() |> 
   ggplot() +
@@ -150,15 +191,23 @@ bfs_list <- list()
 subject_list <- list()
 
 # Define subject number for different models (25-75)
-subjects <- as.list(seq(25,75,5))
+subjects <- as.list(seq(40,80,5))
 
 # Loop through priors and fit models
 for (i in seq_along(subjects)) {
     # Inner loop over simulations
     for (j in 1:n_sims) {
 
-    dat_sim <- my_sim_data(subj_n = subjects[[i]])
-   
+    # one joint posterior draw per simulated dataset
+    pd <- par_draws[sample(nrow(par_draws), 1), ]
+
+    dat_sim <- my_sim_data(subj_n = subjects[[i]],
+                           b1 = pd$beta,
+                           u0s_sd = pd$ran_int,
+                           u1s_sd = pd$ran_slope,
+                           r01s = pd$ran_cor,
+                           sigma_sd = pd$sigma)
+
     fit <- brm(
     formula = formula_sim,
     data = dat_sim,
@@ -213,11 +262,13 @@ loop_results <- read_csv(here::here("data", "derived", "BF_sample_size_calculati
 
 # fit models for the 5th percentiles on the original scale
 # (Or on log(BF) if you prefer, but rq can handle the raw data directly!)
+# the lower 5% percentile implements the report's criterion: the sample size
+# for which 95% of the simulations reach a Bayes Factor > 10
 model_q05 <- rq(BF ~ subj_n, data = loop_results, tau = 0.05)
 model_med <- rq(BF ~ subj_n, data = loop_results, tau = 0.50) # Empirical Median
 
 # generate predictions across your 25, 75 subject range
-new_data <- data.frame(subj_n = seq(25, 75, by = 1))
+new_data <- data.frame(subj_n = seq(40, 80, by = 1))
 
 empirical_bounds <- data.frame(
   subj_n    = new_data$subj_n,
@@ -225,14 +276,14 @@ empirical_bounds <- data.frame(
   BF_l05    = predict(model_q05, newdata = new_data)
 )
 
-# ~50 participants
+# n = 60 in ~95% (i.e. recruit ~72 per language under the 20% exclusion buffer)
 
 # colors for sequential
 myPalette <- colorRampPalette(colors = c("#f1eef6","#d4b9da",
                                          "#c994c7","#df65b0",
                                          "#dd1c77","#980043"))
 
-#BF_sample_plot <- 
+BF_sample_plot <-
 ggplot(data = empirical_bounds,
        aes(x = subj_n, y = BF)) +
   geom_point(data = loop_results,
@@ -252,8 +303,8 @@ ggplot(data = empirical_bounds,
   scale_y_continuous(trans = "log10",
                      breaks = c(0.1, 1, 10, 100, 1000, 8000),
                      labels = c(0.1, 1, 10, 100, 1000, 8000)) +
-  scale_x_continuous(limits = c(20, 90),
-                     breaks = seq(25, 75, 5)) +
+  scale_x_continuous(limits = c(40, 100),
+                     breaks = seq(40, 80, 5)) +
   labs(x = "\nnumber of subjects",
        y = "Bayes Factor for beta > 0 over beta < 0\n") +
   theme_minimal() +

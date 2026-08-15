@@ -17,7 +17,15 @@ To ensure computational reproducibility and structural integrity, this work spac
 │   ├── raw/                  # Immutable raw data, never edited by scripts
 │   │   ├── dat_260601/       # 40 raw PsychoPy session exports (one CSV per participant)
 │   │   └── merged_260601.csv # Trial-level merged dataset (n = 40), produced by scripts/process_csv_v3.py
-│   └── derived/              # Derived data frames including: cleaned data set, sample size simulation, participant mapping etc.
+│   └── derived/              # Derived data frames including, cleaned data set, sample size simulation, participant mapping etc.
+│   │   ├── data_after_exclusions.csv         # data frame after data cleaning
+│   │   ├── hombert.csv                       # visually extracted data of original study by Hombert
+│   │   ├── language_tone.csv                 # data from WALS on tonal categorization of languages
+│   │   ├── language_cf0_effects.csv          # production summary data from Ting et al. (2025)
+│   │   ├── participant_mapping.csv           # list of arbitrary generated unique IDs for participants
+│   │   ├── participant_estimated_forRF.csv   # estimated Prec for each participant to be used for Random Forest analysis
+│   │   ├── BF_sample_size_calculation.csv    # simulation results of sample size calculation
+│   │   └── language_variance_analysis.csv    # simulation results of language variance SESOI analysis
 ├── metadata/                 
 │   └── code_book_raw.txt     # Codebook for the raw data file in data/raw/merged_260601.csv
 ├── models/
@@ -31,7 +39,8 @@ To ensure computational reproducibility and structural integrity, this work spac
     ├── 02_inferential_estimates.qmd       # Model to estimate effect magnitude for sample size justification
     ├── 03_sample_size_estimation.qmd      # Simulation to estimate sample size
     ├── 04_model_comparison.qmd            # Comparing models for model assumption assessment
-    ├── 05_random_forest.qmd               # Proof of concept of random forest analysis
+    ├── 05_language_variance_analysis.qmd  # SESOI analysis for between-language variation
+    ├── 06_random_forest.qmd               # Proof of concept of random forest analysis
     └── hombert_estimates.qmd              # Extraction and projection of original descriptive values from Hombert (1975)
 ```
 
