@@ -11,11 +11,9 @@ One subfolder per language community, named with a BCP-47-style code, with
 
 ```text
 en/        English: the deployed reference instrument
-├── supplementary_participant_survey.pdf   # verbatim record of the deployed
-│                                          # SurveyJS instrument: info sheet,
-│                                          # consent, flow, Q1–Q14
-└── ManyTones_LBQ_English.md               # editable text source of the
-                                           # background questionnaire
+└── supplementary_participant_survey.pdf   # verbatim record of the deployed
+                                           # SurveyJS instrument: info sheet,
+                                           # consent, flow, Q1–Q14
 zh-cmn/    Mandarin Chinese      (example: add as produced)
 uk/        Ukrainian             (example: add as produced)
 bn/        Bengali               (example: add as produced)
