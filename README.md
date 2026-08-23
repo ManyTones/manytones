@@ -47,7 +47,8 @@ processing pipeline. *(to be added after de-identification)*
 
 `08_Credit`: author list and contribution tracking. *(to be added)*
 
-`09_Proposal`: the original study proposal and proposal figures. *(to be added)*
+`09_Proposal`: the original study proposal, proposal figures, and the
+collaboration / authorship agreement.
 
 `10_Presentations`: conference talks and presentation materials. *(to be added)*
 
