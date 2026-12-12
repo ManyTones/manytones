@@ -1,110 +1,154 @@
 ---
-title: "Random Forests"
+title: "Supplementary Material: Predictors of individual differences in recovered pitch (RQ2)"
 author: Timo Roettger
-date: 2026-06-06
-format: html
+date: today
+format:
+  html:
+    embed-resources: true
+    toc: true
+    toc-depth: 3
+    number-sections: true
+    code-fold: true
+    code-summary: "Show code"
+    code-tools: true
+    fig-width: 8
+    fig-height: 5
+    fig-dpi: 150
+    df-print: kable
+execute:
+  echo: true
+  warning: false
+  message: false
 editor: visual
 ---
 
-```{r}
-#| include: FALSE
-
-knitr::opts_chunk$set(echo = FALSE,
-                      warning = FALSE,
-                      message = FALSE)
-
+```{=html}
+<!--
+REVISION NOTES
+  Restructured as a readable supplement (folded code, numbered sections,
+  captioned tables and figures, numbers in the text computed). The analysis is
+  unchanged: conditional inference forest (party::cforest) tuned on OOB error,
+  marginal and conditional permutation importance (permimp), leave-one-block-out
+  importance, a decision rule for interpreting importance under collinearity,
+  and partial dependence plots.
+  Changes: paths via find_dir(); unused packages removed; the script stops if a
+  reported language is missing from the tone lookup table or an L1 is missing
+  from the production table (missing predictor values would otherwise enter
+  the forest silently).
+  Input: participant-level Prec% (participant_estimated_forRF.csv) from the
+  selected discrete model of the model-comparison supplement (script 04).
+-->
 ```
 
 ```{r}
 #| label: setup
 #| include: FALSE
 
-# install dev version of SAEforest
-# devtools::install_github("krennpa/SAEforest")
-
-# install.packages("devtools")
-#devtools::install_github("ddebeer/permimp", force = TRUE)
-
-# read in libraries
 if (!require("pacman")) install.packages("pacman")
-pacman::p_load(viridis, tidyverse, here, knitr, kableExtra, broom, patchwork, plotly, ranger, party, SAEforest, permimp, pkgbuild)
+# permimp: CRAN version; for the development version see
+# devtools::install_github("ddebeer/permimp")
+pacman::p_load(tidyverse, here, knitr, kableExtra, patchwork, viridis, party, permimp, pdp)
+
+theme_set(theme_minimal(base_size = 11))
+
+# Find a project folder whether here() resolves to the repository root, to
+# 06_Analysis, or not at all (Quarto renders from the folder the .qmd is in).
+find_dir <- function(...) {
+  candidates <- c(
+    here::here("06_Analysis", ...),
+    here::here(...),
+    file.path("..", ...),
+    file.path(...)
+  )
+  hit <- candidates[dir.exists(candidates)][1]
+  if (is.na(hit)) {
+    stop("Could not find '", file.path(...), "'. here() resolves to ",
+         here::here(), ". Tried:\n", paste(candidates, collapse = "\n"))
+  }
+  normalizePath(hit)
+}
+
+data_dir <- find_dir("data", "derived")
 
 ```
 
-# Data Preparation
+# Reading guide
 
-## Read Data
+This document addresses RQ2: which listener characteristics predict individual differences in the proportion of recovered pitch (Prec%)? The outcome is each participant's average Prec% estimated by the selected model of the model-comparison supplement (partially pooled, including the participant's random effects). The document describes how the predictors are derived (@sec-data), groups them into pre-registered blocks and reports how strongly they are associated with each other (@sec-predictors), tunes and fits a conditional inference forest (@sec-forest), and reports variable importance for single predictors and for whole blocks, with a rule for interpreting importance when predictors are collinear (@sec-importance). Partial dependence plots show the direction of the most important effects (@sec-pdp).
+
+Code is folded by default; click "Show code" to expand.
+
+# Data {#sec-data}
+
+## Inputs
 
 ```{r}
 #| label: prepare-data
 
-# latest pilot from 2026/06/01
-data <- read.csv(here("data", "derived", "data_after_exclusion.csv"))
-predictions <- read_csv(here("data", "derived", "participant_estimated_forRF.csv"))
-tone <- read.csv(here("data", "derived", "language_tone.csv"), header = TRUE) |> 
-  rename(language_name = name) |> 
-  mutate(language_name = tolower(language_name))
-ting <- read_csv(here("data", "derived", "language_cf0_effects.csv"))
+data        <- read_csv(file.path(data_dir, "data_after_exclusion.csv"), show_col_types = FALSE)
+predictions <- read_csv(file.path(data_dir, "participant_estimated_forRF.csv"), show_col_types = FALSE)
+tone <- read_csv(file.path(data_dir, "language_tone.csv"), show_col_types = FALSE) |>
+  rename(language_name = name) |>
+  mutate(language_name = tolower(language_name),
+         description = trimws(description))
+ting <- read_csv(file.path(data_dir, "language_cf0_effects.csv"), show_col_types = FALSE)
 
+# one row per participant, with the participant-level outcome
+xdata <- data |>
+  filter(delta_f_raw_st != 0) |>
+  distinct(participantID, .keep_all = TRUE) |>
+  left_join(predictions, by = "participantID")
 
-# left_join with other infos
-xdata <- 
-  data |> 
-  filter(delta_f_raw_st != 0) |> 
-  distinct(participantID, .keep_all = TRUE) |> 
-  left_join(predictions, by = c("participantID")) 
+stopifnot(!anyNA(xdata$P_prop))   # every participant has an outcome
 
 ```
 
-## Wrangle language information
+```{r}
+#| label: tbl-inputs
+#| tbl-cap: "Inputs of the random-forest analysis."
+
+tibble(
+  Item = c("Participants", "Outcome", "Tone categories in the lookup table",
+           "Languages in the production table"),
+  Value = c(nrow(xdata),
+            "participant-level Prec% (selected model, script 04)",
+            paste(unique(tone$description), collapse = "; "),
+            n_distinct(ting$language))
+) |>
+  kable(col.names = c("", "Value"))
+
+```
+
+## Language background
+
+Participants reported up to three languages with their age of acquisition and overall fluency. Language names are harmonised (lower case, special characters removed, "american english" merged with "english").
 
 ```{r}
-#| label: prep-wrangle-demo
+#| label: clean-language-names
 
-# We have to do some wrangling
-# --- 0. Fix language strings
-unique(xdata$language_name_1)
-unique(xdata$language_name_2)
-unique(xdata$language_name_3)
-
-# Remove special characters and make everything lower case
-# Identify columns starting with 'language_name_'
 lang_cols <- grep("^language_name_", colnames(xdata), value = TRUE)
 
-# Loop through each column to convert to lower and remove special characters
 for (col in lang_cols) {
-  # Convert to lowercase
   xdata[[col]] <- tolower(xdata[[col]])
-  
-  # Trim spaces from start and end only
   xdata[[col]] <- trimws(xdata[[col]])
-  
-  # Remove special characters (keeps letters, numbers, and spaces)
-  xdata[[col]] <- gsub("[^[:alnum:] ]", "", xdata[[col]])
-  
-  # Clean up double spaces left behind by removed symbols
-  xdata[[col]] <- gsub("\\s+", " ", xdata[[col]])
+  xdata[[col]] <- gsub("[^[:alnum:] ]", "", xdata[[col]])   # keep letters, numbers, spaces
+  xdata[[col]] <- gsub("\\s+", " ", xdata[[col]])           # collapse double spaces
 }
 
-unique(xdata$language_name_1)
-unique(xdata$language_name_2)
-unique(xdata$language_name_3)
-
-# bin same languages
-xdata <- xdata|> 
-  mutate(across(starts_with("language_name_"), 
+xdata <- xdata |>
+  mutate(across(starts_with("language_name_"),
                 ~ str_replace(., "american english", "english")))
 
 ```
 
-```{r}
-#| label: wrangle-demo
+The L1 is the language acquired by age 5 with the highest fluency rating (ties: the language named first); participants without a language acquired by age 5 are assigned the first language they named. The L1 is mapped onto its tone system, and each participant's other languages are summarised by the most complex tone system among them.
 
-# Now creating categories
-# Add a row id if you don't already have a unique participant identifier
+```{r}
+#| label: derive-language-variables
+
 xdata <- xdata |> mutate(.row_id = row_number())
 
-# --- 1. Reshape to long format: one row per participant per language slot ----
+# --- 1. one row per participant per reported language -----------------------
 long_data <- xdata |>
   select(.row_id, matches("^(language_name|overall_fluency|age_of_acquisition_onset)_\\d+$")) |>
   pivot_longer(
@@ -113,360 +157,571 @@ long_data <- xdata |>
     names_pattern = "^(language_name|overall_fluency|age_of_acquisition_onset)_(\\d+)$"
   ) |>
   mutate(slot = as.integer(slot)) |>
-  filter(!is.na(language_name) & language_name != "") |>  # drop empty/unfilled slots
-  mutate(age_of_acquisition_onset = ifelse(slot == 1 & is.na(age_of_acquisition_onset), 0, age_of_acquisition_onset))  # missing AoA -> 0
+  filter(!is.na(language_name) & language_name != "") |>
+  # missing age of acquisition for the first-named language -> 0
+  mutate(age_of_acquisition_onset = ifelse(slot == 1 & is.na(age_of_acquisition_onset),
+                                           0, age_of_acquisition_onset))
 
-# --- 2. Identify L1 per participant ------------------------------------------
-# Candidate L1s: age_of_acquisition_onset <= 5
-# Among candidates, pick lowest overall_fluency (most native);
-# tie-break by lowest slot number (i.e. named first)
+# every reported language must be in the tone lookup table; otherwise its tone
+# status would silently become NA
+unmatched_langs <- setdiff(unique(long_data$language_name), tone$language_name)
+if (length(unmatched_langs) > 0) {
+  stop("Languages not found in language_tone.csv: ",
+       paste(unmatched_langs, collapse = ", "),
+       ". Add them to the lookup table before running the random forest.")
+}
+
+# --- 2. L1 per participant ----------------------------------------------------
 l1_data <- long_data |>
   filter(age_of_acquisition_onset <= 5) |>
   group_by(.row_id) |>
-  arrange(overall_fluency, slot, .by_group = TRUE) |>
+  arrange(overall_fluency, slot, .by_group = TRUE) |>   # lowest value = most fluent
   slice(1) |>
   ungroup() |>
   select(.row_id, L1 = language_name)
 
-# Fail-safe: for participants with NO language meeting the age <= 5 criterion,
-# fall back to the language in the first slot (lowest slot number)
+# fallback: first-named language for participants without a language acquired by age 5
 l1_fallback <- long_data |>
-  filter(!(.row_id %in% l1_data$.row_id)) |>   # only participants missing an L1 so far
+  filter(!(.row_id %in% l1_data$.row_id)) |>
   group_by(.row_id) |>
   arrange(slot, .by_group = TRUE) |>
   slice(1) |>
   ungroup() |>
   select(.row_id, L1 = language_name)
 
-# Combine primary L1 assignments with fallback assignments
-l1_data <- bind_rows(l1_data, l1_fallback)
+n_l1_fallback <- nrow(l1_fallback)
 
-# Merge L1 back into main dataset
 xdata <- xdata |>
-  left_join(l1_data, by = ".row_id")
+  left_join(bind_rows(l1_data, l1_fallback), by = ".row_id")
 
-# --- 3. Map L1 onto tonal_system from the `tone` lookup table ----------------
+# --- 3. tone system of the L1 ------------------------------------------------
 xdata <- xdata |>
-  left_join(tone |> select(language_name, description) |> rename(L1_tonal_system = description),
+  left_join(tone |> select(language_name, L1_tonal_system = description),
             by = c("L1" = "language_name"))
 
-# --- 4. Classify non-L1 languages: only non-tonal / at least simple / at least complex ----
-# Get tonal_system for every language slot (not just L1), then exclude L1 itself
-non_l1_data <- long_data |>
+# --- 4. most complex tone system among the other languages -------------------
+non_l1_summary <- long_data |>
   left_join(xdata |> select(.row_id, L1), by = ".row_id") |>
-  filter(language_name != L1) |>                      # drop the L1 slot
-  left_join(tone |> select(language_name, description), by = "language_name")
-
-# Summarize per participant: what's the "highest" tonal complexity among non-L1 languages?
-non_l1_summary <- non_l1_data |>
+  filter(language_name != L1) |>
+  left_join(tone |> select(language_name, description), by = "language_name") |>
   group_by(.row_id) |>
   summarise(
-    has_complex    = any(description == "Comnplex tone system", na.rm = TRUE),
+    has_complex    = any(description == "Complex tone system", na.rm = TRUE),
     has_simple     = any(description == "Simple tone system", na.rm = TRUE),
     n_non_l1_langs = n(),
     .groups = "drop"
   ) |>
-  mutate(
-    is_monolingual = n_non_l1_langs == 0,
-    non_L1_tonal_system = case_when(
-      is_monolingual ~ "monolingual",
-      has_complex    ~ "at least one complex",
-      has_simple     ~ "at least one simple",
-      TRUE           ~ "only non-tonal"
-    )
-  ) |>
-  select(.row_id, is_monolingual, non_L1_tonal_system)
+  mutate(non_L1_tonal_system = case_when(
+    has_complex ~ "at least one complex",
+    has_simple  ~ "at least one simple",
+    TRUE        ~ "only non-tonal"
+  )) |>
+  select(.row_id, non_L1_tonal_system)
 
-# --- 5. Merge everything back into the main dataset --------------------------
+# --- 5. merge; participants without other languages are monolingual ---------
 xdata <- xdata |>
   left_join(non_l1_summary, by = ".row_id") |>
-  mutate(
-    is_monolingual = ifelse(is.na(is_monolingual) & !is.na(L1), TRUE, is_monolingual),
-    non_L1_tonal_system = ifelse(is_monolingual & is.na(non_L1_tonal_system), "monolingual", non_L1_tonal_system)
-  ) |>
+  mutate(non_L1_tonal_system = replace_na(non_L1_tonal_system, "monolingual")) |>
   select(-.row_id)
 
 ```
 
-## Combine with Ting et al.s productions averages
-
 ```{r}
-#| label: add-ting-et-al
+#| label: tbl-language
+#| tbl-cap: "L1, its tone system, and the tone systems of participants' other languages."
 
-ting <- ting |> 
-  rename(L1 = language)
-
-# left_join with other infos
-xdata <- 
-  xdata |> 
-  left_join(ting, by = c("L1")) 
+xdata |>
+  count(L1, L1_tonal_system, non_L1_tonal_system, name = "participants") |>
+  kable(col.names = c("L1", "L1 tone system", "Other languages", "Participants"))
 
 ```
 
-## Wrangle Musical Experiences
+`r if (n_l1_fallback > 0) paste0(n_l1_fallback, " participant(s) reported no language acquired by age 5 and were assigned the first language they named as L1.") else "All participants reported at least one language acquired by age 5."`
+
+## Production data
+
+Language-level averages of the size and duration of consonant-induced f0 perturbations in production (`language_cf0_effects.csv`) are added via the L1.
+
+```{r}
+#| label: add-production
+
+xdata <- xdata |>
+  left_join(ting |> rename(L1 = language), by = "L1")
+
+# every L1 must be in the production table; otherwise the production
+# predictors would silently become NA
+missing_l1 <- xdata |>
+  filter(is.na(effect_size_est) | is.na(effect_length_est)) |>
+  distinct(L1) |>
+  pull(L1)
+if (length(missing_l1) > 0) {
+  stop("L1(s) not found in language_cf0_effects.csv: ",
+       paste(missing_l1, collapse = ", "),
+       ". Add them to the production table before running the random forest.")
+}
+
+```
+
+## Musical experience
 
 ```{r}
 #| label: wrangle-music
 
-# if group_singing / solo_vocal false, store as 0 else store years
+# group singing / solo singing: 0 years if not reported; missing instrument
+# training, level and years -> no training, beginner, 0 years
 xdata <- xdata |>
-  mutate(group_singing_merged = ifelse(group_singing == FALSE, 0,
-                                       group_singing_year),
-         solo_vocal_merged = ifelse(solo_vocal == FALSE, 0,
-                                    solo_vocal_year),
-         instrument_training = ifelse(is.na(instrument_training), FALSE, instrument_training),
-         musical_level = ifelse(is.na(musical_level), "beginner", musical_level),
-         musical_training_year = ifelse(is.na(musical_training_year), 0, musical_training_year)
-         )
+  mutate(group_singing_merged  = ifelse(group_singing == FALSE, 0, group_singing_year),
+         solo_vocal_merged     = ifelse(solo_vocal == FALSE, 0, solo_vocal_year),
+         instrument_training   = ifelse(is.na(instrument_training), FALSE, instrument_training),
+         musical_level         = ifelse(is.na(musical_level), "beginner", musical_level),
+         musical_training_year = ifelse(is.na(musical_training_year), 0, musical_training_year))
 
 ```
 
-# Random Forests
+# Predictors {#sec-predictors}
 
-## Prepare for RF
+## Pre-registered blocks
+
+Predictors are grouped into pre-registered conceptual blocks. The joint contribution of a block remains interpretable even when predictors within it are collinear (@sec-block-importance).
 
 ```{r}
 #| label: prepare-for-rf
 
-# predictors
-demographic_vars <- c(# general demographics
-                      "birthyear", "sex", 
-                      # linguistics
-                      "L1", "L1_tonal_system",
-                      "non_L1_tonal_system",
-                      # production
-                      "effect_size_est", "effect_length_est", 
-                      # music experience
-                      "instrument",
-                      "instrument_training", "musical_level",
-                      "musical_training_year", "music_hour",
-                      "group_singing_merged", "solo_vocal_merged")
-
-# model formula
-model_formula <- as.formula(
-  paste("P_prop ~", paste(demographic_vars, collapse = " + "))
+predictor_blocks <- list(
+  demographic = c("birthyear", "sex"),
+  L1_tone     = "L1_tonal_system",
+  L2_tone     = "non_L1_tonal_system",
+  production  = c("effect_size_est", "effect_length_est"),
+  musical     = c("met_score",
+                  "instrument", "instrument_training", "musical_level",
+                  "musical_training_year", "music_hour",
+                  "group_singing_merged", "solo_vocal_merged")
 )
+predictor_blocks <- predictor_blocks[lengths(predictor_blocks) > 0]
 
-model_data <- xdata[, c("P_prop", demographic_vars)]   # keep only relevant columns
+predictor_vars <- unname(unlist(predictor_blocks))
 
-model_data <- model_data  |> 
-  mutate(across(where(is.character), as.factor))  |> 
-  mutate(across(where(is.logical), as.factor)) # cforest cannot handle character or logical vector
+model_formula <- as.formula(paste("P_prop ~", paste(predictor_vars, collapse = " + ")))
+
+# cforest cannot handle character or logical predictors
+model_data <- xdata[, c("P_prop", predictor_vars)] |>
+  mutate(across(where(is.character), as.factor),
+         across(where(is.logical), as.factor))
+
+# no missing predictor values may enter the forest
+na_counts <- colSums(is.na(model_data))
+if (any(na_counts > 0)) {
+  stop("Missing values in: ",
+       paste0(names(na_counts)[na_counts > 0], " (", na_counts[na_counts > 0], ")",
+              collapse = ", "),
+       ". Resolve them before fitting the forest.")
+}
 
 ```
-
-## Tuning the RF
-
-First, map out the parameter combinations you want to test.
 
 ```{r}
-#| label: define-grid-for-tuning
+#| label: tbl-blocks
+#| tbl-cap: "Predictor blocks and their members."
 
-tuning_grid <- expand.grid(
-  mtry      = 1:length(demographic_vars),
-  minbucket = c(5, 10, 20),
-  maxdepth  = c(0, 5, 10)   # 0 = unlimited depth in party::cforest_control
-)
+tibble(Block = names(predictor_blocks),
+       Predictors = map_chr(predictor_blocks, \(b) paste(b, collapse = ", "))) |>
+  kable()
 
 ```
 
-Loop through the grid, fit a ranger model for each combination, and extract the Out-of-Bag Mean Squared Error ($OOB\_MSE$) from the forest component to evaluate performance.
+## Associations among predictors
+
+We report the association structure among predictors before fitting, so that it is clear which effects can be separated. All measures are on a 0–1 scale: \|Spearman ρ\| for two numeric predictors, Cramér's V for two factors, and the correlation ratio η for a numeric predictor and a factor.
+
+```{r}
+#| label: predictor-associations
+
+assoc_fun <- function(x, y) {
+  ok <- complete.cases(x, y); x <- x[ok]; y <- y[ok]
+  if (length(x) < 3) return(NA_real_)
+  if (is.numeric(x) && is.numeric(y)) {
+    return(abs(suppressWarnings(cor(x, y, method = "spearman"))))
+  }
+  if (is.factor(x) && is.factor(y)) {
+    tab <- table(droplevels(x), droplevels(y))
+    if (min(dim(tab)) < 2) return(NA_real_)
+    chi <- suppressWarnings(chisq.test(tab, correct = FALSE)$statistic)
+    return(as.numeric(sqrt(chi / (sum(tab) * (min(dim(tab)) - 1)))))
+  }
+  if (is.factor(x)) { tmp <- x; x <- y; y <- tmp }   # x numeric, y factor
+  y <- droplevels(y)
+  if (nlevels(y) < 2) return(NA_real_)
+  sqrt(summary(lm(x ~ y))$r.squared)
+}
+
+assoc_mat <- matrix(NA_real_, length(predictor_vars), length(predictor_vars),
+                    dimnames = list(predictor_vars, predictor_vars))
+for (i in seq_along(predictor_vars)) {
+  for (j in seq_along(predictor_vars)) {
+    assoc_mat[i, j] <- if (i == j) 1 else assoc_fun(model_data[[predictor_vars[i]]],
+                                                     model_data[[predictor_vars[j]]])
+  }
+}
+
+assoc_long <- as.data.frame(as.table(assoc_mat)) |>
+  rename(var1 = Var1, var2 = Var2, association = Freq)
+
+# threshold for "highly associated" (pre-registered)
+assoc_threshold <- 0.7
+high_assoc <- assoc_long |>
+  filter(as.character(var1) < as.character(var2), association >= assoc_threshold) |>
+  arrange(desc(association))
+
+```
+
+```{r}
+#| label: fig-associations
+#| fig-cap: "Pairwise association among predictors (|Spearman ρ|, Cramér's V or correlation ratio η, depending on the variable types)."
+#| fig-height: 7
+
+ggplot(assoc_long, aes(var1, var2, fill = association)) +
+  geom_tile() +
+  geom_text(aes(label = round(association, 2)), size = 2.5) +
+  scale_fill_viridis_c(limits = c(0, 1)) +
+  labs(x = NULL, y = NULL, fill = "association") +
+  theme(axis.text.x = element_text(angle = 45, hjust = 1))
+
+```
+
+```{r}
+#| label: tbl-high-assoc
+#| tbl-cap: !expr paste0("Predictor pairs with an association of at least ", assoc_threshold, ".")
+
+if (nrow(high_assoc) > 0) {
+  high_assoc |>
+    mutate(association = round(association, 2)) |>
+    kable(col.names = c("Predictor 1", "Predictor 2", "Association"))
+} else {
+  tibble(Note = paste("No pair reaches", assoc_threshold)) |> kable()
+}
+
+```
+
+Language-level predictors take exactly one value per L1, so they are identified only across the sampled languages, not across participants:
+
+```{r}
+#| label: tbl-determinism
+#| tbl-cap: "Number of distinct values of the language-level predictors per L1 (1 = fully determined by the L1)."
+
+xdata |>
+  group_by(L1) |>
+  summarise(participants = n(),
+            across(any_of(c("L1_tonal_system", "effect_size_est", "effect_length_est")),
+                   n_distinct),
+            .groups = "drop") |>
+  kable()
+
+```
+
+The effective sample size for the language-level predictors is therefore `r n_distinct(xdata$L1)` (the number of distinct L1s).
+
+# Random forest {#sec-forest}
+
+## Tuning
+
+We fit conditional inference forests (`party::cforest` with unbiased variable selection) for every combination of the number of predictors sampled per split (`mtry`), the minimum terminal node size (`minbucket`) and the maximum tree depth (`maxdepth`; 0 = unlimited), and select the combination with the lowest out-of-bag mean squared error (OOB MSE).
 
 ```{r}
 #| label: run-grid-search
+#| results: hide
+
+tuning_grid <- expand.grid(
+  mtry      = seq_along(predictor_vars),
+  minbucket = c(3, 5, 10, 20),
+  maxdepth  = c(0, 5, 10)
+)
 
 ntree_tuning <- 500
 
-tune_results <- vector("list", nrow(tuning_grid))
-
 set.seed(123)
-
-for (i in seq_len(nrow(tuning_grid))) {
-  
-  params <- tuning_grid[i, ]
-  
+tuning_df <- pmap_dfr(tuning_grid, function(mtry, minbucket, maxdepth) {
   cf_tune <- cforest(
     model_formula,
     data = model_data,
-    controls = cforest_unbiased(
-      ntree     = ntree_tuning,
-      mtry      = params$mtry,
-      minbucket = params$minbucket,
-      maxdepth  = params$maxdepth
-    )
+    controls = cforest_unbiased(ntree = ntree_tuning, mtry = mtry,
+                                minbucket = minbucket, maxdepth = maxdepth)
   )
-  
-  oob_preds_tune <- predict(cf_tune, OOB = TRUE)
-  mse_tune <- mean((model_data$P_prop - oob_preds_tune)^2)
-  
-  tune_results[[i]] <- data.frame(
-    mtry      = params$mtry,
-    minbucket = params$minbucket,
-    maxdepth  = params$maxdepth,
-    oob_mse   = mse_tune
-  )
-  
-  cat("Combination", i, "of", nrow(tuning_grid),
-      "| mtry =", params$mtry,
-      "| minbucket =", params$minbucket,
-      "| maxdepth =", params$maxdepth,
-      "| OOB MSE =", round(mse_tune, 5), "\n")
-}
-
-tuning_df <- bind_rows(tune_results) |> 
+  oob_preds_tune <- as.numeric(predict(cf_tune, OOB = TRUE))
+  tibble(mtry, minbucket, maxdepth,
+         oob_mse = mean((model_data$P_prop - oob_preds_tune)^2))
+}) |>
   arrange(oob_mse)
-print(head(tuning_df, 10))
 
-# Select best combination
 best_params <- tuning_df[1, ]
-cat("\nBest hyperparameters selected:\n")
-print(best_params)
-
-# however, given the small sample in pilot (n = 34), we need to drastically lower minbucket.
 
 ```
 
-## Optimal Model
+```{r}
+#| label: tbl-tuning
+#| tbl-cap: !expr paste0("The ten best of ", nrow(tuning_grid), " hyperparameter combinations (", ntree_tuning, " trees each), by OOB MSE.")
 
-Once the loop finishes, look at grid to find the row with the lowest error score and use those exact parameters to train final model.
+tuning_df |>
+  head(10) |>
+  mutate(oob_mse = signif(oob_mse, 3)) |>
+  kable(col.names = c("mtry", "minbucket", "maxdepth", "OOB MSE"))
+
+```
+
+## Final forest
 
 ```{r}
-#| label: identify-optimal-model
+#| label: final-forest
 
 set.seed(123)
-
 cf_model <- party::cforest(
   model_formula,
   data = model_data,
-  controls = cforest_unbiased(
-    ntree     = 1000,   # bump up ntree for the final model for stability
-    mtry      = best_params$mtry,
-    #minbucket = best_params$minbucket,
-    minbucket = 3,
-    maxdepth  = best_params$maxdepth
-  )
+  controls = cforest_unbiased(ntree = 1000,
+                              mtry = best_params$mtry,
+                              minbucket = best_params$minbucket,
+                              maxdepth = best_params$maxdepth)
 )
 
-oob_preds <- predict(cf_model, OOB = TRUE)
+oob_preds <- as.numeric(predict(cf_model, OOB = TRUE))
 
 mse_oob <- mean((model_data$P_prop - oob_preds)^2)
-r2_oob  <- 1 - (sum((model_data$P_prop - oob_preds)^2) /
-                 sum((model_data$P_prop - mean(model_data$P_prop))^2))
-
-cat("Final model - Out-of-Bag MSE:", round(mse_oob, 4), "\n")
-cat("Final model - Out-of-Bag R2:", round(r2_oob, 4), "\n")
+r2_oob  <- 1 - sum((model_data$P_prop - oob_preds)^2) /
+               sum((model_data$P_prop - mean(model_data$P_prop))^2)
 
 ```
 
-## Predictor importance
+The final forest (1,000 trees; mtry = `r best_params$mtry`, minbucket = `r best_params$minbucket`, maxdepth = `r best_params$maxdepth`) has an OOB MSE of `r signif(mse_oob, 3)` and an OOB R² of `r round(r2_oob, 3)`. Because the hyperparameters were selected on the same OOB error, this R² is slightly optimistic.
+
+# Variable importance {#sec-importance}
+
+## Single predictors
+
+We compute both marginal (unconditional) and conditional permutation importance (Strobl et al. 2008; Debeer & Strobl 2020). Marginal importance tends to inflate predictors that are correlated with other predictors related to the outcome; conditional importance estimates each predictor's contribution given its correlates. A large drop from marginal to conditional importance indicates shared, non-separable variance.
 
 ```{r}
+#| label: importance-marginal-conditional
+#| results: hide
+
 set.seed(123)
+marg_importance <- permimp(cf_model, conditional = FALSE, progressBar = FALSE)
 
-cond_importance <- permimp(
-  cf_model,
-  conditional = TRUE,
-  threshold = 0.95,
-  asParty = TRUE,      # use the original party-style algorithm instead
-  progressBar = TRUE
-)
+set.seed(123)
+cond_importance <- permimp(cf_model, conditional = TRUE,
+                           threshold = 0.95,   # see Debeer & Strobl (2020)
+                           asParty = TRUE,     # original party-style algorithm
+                           progressBar = FALSE)
 
-importance_df <- data.frame(
-  predictor  = names(cond_importance$values),
-  importance = as.numeric(cond_importance$values)
-) %>%
-  arrange(desc(importance))
-
-print(importance_df)
-
-# Plot
-ggplot(importance_df, 
-       aes(x = reorder(predictor, importance), y = importance,
-       xend = reorder(predictor, importance))) +
-  geom_hline(yintercept = 0, 
-            lty = "dashed") +
-  geom_segment(
-    aes(xend = reorder(predictor, importance), y = 0, yend = importance),
-    color = "grey70",
-    linewidth = 0.8
-  ) +
-  geom_point(color = "#dd1c77", size = 2) +
-
-  coord_flip() +  # Flips to horizontal for readable variable names
-  labs(
-    title = "Variable Importance (Fixed Effects Component)",
-    subtitle = "Extracted from MERFranger Object",
-    x = "",
-    y = "Importance Score (Permutation)"
-  ) +
-  theme_minimal()
+importance_df <- tibble(
+  predictor   = names(cond_importance$values),
+  conditional = as.numeric(cond_importance$values),
+  marginal    = as.numeric(marg_importance$values[names(cond_importance$values)])
+) |>
+  mutate(
+    # share of marginal importance that survives conditioning
+    retained = ifelse(marginal > 0, conditional / marginal, NA_real_),
+    block    = map_chr(predictor, \(p) names(predictor_blocks)[map_lgl(predictor_blocks, \(b) p %in% b)])
+  ) |>
+  arrange(desc(conditional))
 
 ```
 
-## Partial Dependence
+```{r}
+#| label: fig-importance
+#| fig-cap: "Permutation importance (increase in OOB MSE when a predictor is permuted), marginal and conditional."
+#| fig-height: 5
+
+importance_df |>
+  pivot_longer(c(marginal, conditional), names_to = "type", values_to = "importance") |>
+  ggplot(aes(x = reorder(predictor, importance), y = importance, colour = type)) +
+  geom_hline(yintercept = 0, lty = "dashed") +
+  geom_point(size = 2, position = position_dodge(width = 0.5)) +
+  coord_flip() +
+  scale_colour_manual(values = c(conditional = "#B12A90", marginal = "#31688E")) +
+  labs(x = NULL, y = "increase in OOB MSE when permuted", colour = NULL) +
+  theme(legend.position = "bottom")
+
+```
 
 ```{r}
+#| label: tbl-importance
+#| tbl-cap: "Marginal and conditional permutation importance per predictor, and the share of marginal importance that survives conditioning."
 
-top_n <- 5
-top_predictors <- importance_df$predictor[1:top_n]
+importance_df |>
+  transmute(Predictor = predictor, Block = block,
+            Marginal = signif(marginal, 3), Conditional = signif(conditional, 3),
+            Retained = scales::percent(retained, accuracy = 1)) |>
+  kable()
 
-pred_fun <- function(object, newdata) {
-  predict(object, newdata = newdata, OOB = FALSE)
+```
+
+## Blocks {#sec-block-importance}
+
+Collinear predictors only show their joint contribution when they are removed together. For each block, we refit the forest without all of its members and record the increase in OOB MSE relative to the full forest (leave-one-block-out). Because OOB MSE is itself noisy, this is repeated over several random seeds. (permimp has no grouped option, and permuting a block in-sample would use non-OOB predictions, which are optimistic.)
+
+```{r}
+#| label: importance-blocks
+#| results: hide
+
+fit_oob_mse <- function(vars, seed, ntree = 500) {
+  set.seed(seed)
+  f <- as.formula(paste("P_prop ~", paste(vars, collapse = " + ")))
+  m <- party::cforest(
+    f, data = model_data,
+    controls = cforest_unbiased(ntree = ntree,
+                                mtry = min(best_params$mtry, length(vars)),
+                                minbucket = best_params$minbucket,
+                                maxdepth = best_params$maxdepth)
+  )
+  p <- as.numeric(predict(m, OOB = TRUE))
+  mean((model_data$P_prop - p)^2)
 }
 
-pdp_list <- lapply(top_predictors, function(var) {
-  pd <- pdp::partial(
-    cf_model,
-    pred.var  = var,
-    pred.fun  = pred_fun,
-    train     = model_data,
-    grid.resolution = 10,
-    ice = FALSE
-  )
-  names(pd)[1] <- "x_value"
-  pd$predictor_name <- var
-  pd
+n_seeds <- 10   # increase for the final analysis if time allows
+
+block_runs <- map_dfr(seq_len(n_seeds), function(s) {
+  full <- fit_oob_mse(predictor_vars, seed = s)
+  map_dfr(names(predictor_blocks), function(b) {
+    reduced_vars <- setdiff(predictor_vars, predictor_blocks[[b]])
+    tibble(seed = s, block = b,
+           delta_mse = fit_oob_mse(reduced_vars, seed = s) - full)
+  })
 })
 
-combined_tbl <- map_dfr(pdp_list, function(pd) {
-  pd |> 
-    as_tibble() |> 
-    mutate(x_value = as.character(x_value))})  |> 
-  group_by(predictor_name, x_value)  |> 
-  summarise(yhat = mean(yhat, na.rm = TRUE), .groups = "drop")  |> 
-  mutate(x_numeric = suppressWarnings(round(as.numeric(x_value), 2)))
-
-# separate factors from numeric to better plot
-combined_tbl_numeric  <- 
-  combined_tbl |> 
-  filter(predictor_name %in% c("birthyear"))
-combined_tbl_factors <- 
-  combined_tbl |> 
-  filter(predictor_name %in% c("sex", "non_L1_tonal_system",
-                               "L1_tonal_system", "L1"))
-
-# plot
-combined_tbl_numeric |> 
-  ggplot(aes(x =  x_numeric, 
-             y = yhat*100)) + 
-  geom_point() + 
-  geom_line() +
-  facet_wrap(~predictor_name,
-             scales = "free_x") +
-  labs(x = "",
-      y = "recovered pitch proportion") +
-  theme_minimal()
-
-combined_tbl_factors |> 
-  ggplot(aes(x =  x_value, 
-             y = yhat*100,
-             group = 1)) + 
-  geom_point() + 
-  geom_line() +
-  facet_wrap(~predictor_name,
-             scales = "free_x") +
-    labs(x = "",
-      y = "recovered pitch proportion") +
-  theme_minimal()
+block_importance <- block_runs |>
+  group_by(block) |>
+  summarise(mean_delta = mean(delta_mse),
+            lower      = quantile(delta_mse, 0.025),
+            upper      = quantile(delta_mse, 0.975),
+            .groups = "drop") |>
+  arrange(desc(mean_delta))
 
 ```
+
+```{r}
+#| label: fig-block-importance
+#| fig-cap: !expr 'paste0("Block importance: increase in OOB MSE when a whole block is removed (mean and 95% range over ", n_seeds, " seeds).")'
+#| fig-height: 3.5
+
+ggplot(block_importance, aes(x = reorder(block, mean_delta), y = mean_delta)) +
+  geom_hline(yintercept = 0, lty = "dashed") +
+  geom_pointrange(aes(ymin = lower, ymax = upper)) +
+  coord_flip() +
+  labs(x = NULL, y = "increase in OOB MSE when block is removed")
+
+```
+
+## Interpreting importance under collinearity
+
+Pre-registered decision rule:
+
+- a block is clearly important if the lower bound of its leave-one-block-out increase in OOB MSE is above 0;
+- if a block is clearly important and every member has low conditional importance, its effect is joint and not separable into its members;
+- if a block is clearly important and at least one member has substantial conditional importance, the effect is attributable to that predictor (or those predictors);
+- otherwise there is no evidence for a contribution of the block.
+
+"Low" means a conditional importance below 10% of the block's mean increase in MSE. Permutation and leave-one-block-out importances are both increases in OOB MSE but not identical quantities, so the 10% rule is a heuristic, not a test.
+
+```{r}
+#| label: tbl-interpretation
+#| tbl-cap: "Interpretation of block and predictor importance according to the decision rule."
+
+low_share <- 0.10
+
+interpretation <- importance_df |>
+  group_by(block) |>
+  summarise(max_member_conditional = max(conditional),
+            members = paste(predictor, collapse = ", "),
+            .groups = "drop") |>
+  left_join(block_importance, by = "block") |>
+  mutate(verdict = case_when(
+    lower <= 0 ~ "no evidence for block contribution",
+    max_member_conditional < low_share * mean_delta ~ "joint effect, members not separable",
+    TRUE ~ "attributable to specific predictor(s)"
+  ))
+
+interpretation |>
+  arrange(desc(mean_delta)) |>
+  transmute(Block = block, Members = members,
+            `Block Δ MSE [95% range]` = sprintf("%.2g [%.2g, %.2g]", mean_delta, lower, upper),
+            `Max. member conditional importance` = signif(max_member_conditional, 2),
+            Verdict = verdict) |>
+  kable()
+
+```
+
+# Partial dependence {#sec-pdp}
+
+Partial dependence plots show how the predicted Prec% changes with one predictor, averaging over the observed values of all others. For strongly associated predictors (@tbl-high-assoc), this averaging extrapolates into combinations that do not occur, so these plots should be interpreted only for predictors that are not flagged there.
+
+```{r}
+#| label: partial-dependence
+
+top_n <- 5
+top_predictors <- importance_df$predictor[seq_len(min(top_n, nrow(importance_df)))]
+
+pred_fun <- function(object, newdata) {
+  as.numeric(predict(object, newdata = newdata, OOB = FALSE))
+}
+
+pdp_tbl <- map_dfr(top_predictors, function(var) {
+  pd <- pdp::partial(cf_model, pred.var = var, pred.fun = pred_fun,
+                     train = model_data, grid.resolution = 10, ice = FALSE)
+  names(pd)[1] <- "x_value"
+  as_tibble(pd) |> mutate(x_value = as.character(x_value), predictor_name = var)
+}) |>
+  group_by(predictor_name, x_value) |>
+  summarise(yhat = mean(yhat, na.rm = TRUE), .groups = "drop") |>
+  mutate(x_numeric = suppressWarnings(as.numeric(x_value)))
+
+numeric_preds <- names(model_data)[map_lgl(model_data, is.numeric)]
+pdp_numeric <- filter(pdp_tbl, predictor_name %in% numeric_preds)
+pdp_factors <- filter(pdp_tbl, !predictor_name %in% numeric_preds)
+
+```
+
+The `r length(top_predictors)` predictors with the highest conditional importance are shown: `r paste(top_predictors, collapse = ", ")`.
+
+```{r}
+#| label: fig-pdp-numeric
+#| fig-cap: "Partial dependence of the predicted Prec% on the numeric predictors among the most important ones."
+#| fig-height: 4
+
+if (nrow(pdp_numeric) > 0) {
+  ggplot(pdp_numeric, aes(x = x_numeric, y = yhat)) +
+    geom_point() +
+    geom_line() +
+    facet_wrap(~ predictor_name, scales = "free_x") +
+    scale_y_continuous(labels = scales::percent) +
+    labs(x = NULL, y = "predicted Prec%")
+}
+
+```
+
+```{r}
+#| label: fig-pdp-factors
+#| fig-cap: "Partial dependence of the predicted Prec% on the categorical predictors among the most important ones."
+#| fig-height: 4
+
+if (nrow(pdp_factors) > 0) {
+  ggplot(pdp_factors, aes(x = x_value, y = yhat, group = 1)) +
+    geom_point() +
+    geom_line() +
+    facet_wrap(~ predictor_name, scales = "free_x") +
+    scale_y_continuous(labels = scales::percent) +
+    labs(x = NULL, y = "predicted Prec%") +
+    theme(axis.text.x = element_text(angle = 30, hjust = 1))
+}
+
+```
+
+# Session information {.unnumbered}
+
+::: {.callout-note collapse="true"}
+## R session
+
+```{r}
+#| label: session-info
+#| echo: false
+sessionInfo()
+```
+:::

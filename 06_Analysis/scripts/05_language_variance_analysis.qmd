@@ -1,227 +1,428 @@
 ---
-title: "06_language_variance_design_analysis"
+title: "Supplementary Material: Design analysis for between-language variation (RQ2.1)"
+author: Timo Roettger
+date: today
 format:
   html:
     embed-resources: true
     toc: true
+    toc-depth: 3
+    number-sections: true
+    code-fold: true
+    code-summary: "Show code"
+    code-tools: true
+    fig-width: 8
+    fig-height: 5
+    fig-dpi: 150
+    df-print: kable
+execute:
+  echo: true
+  warning: false
+  message: false
 editor: visual
 ---
+
+```{=html}
+<!--
+REVISION NOTES (search for ">>> FLAG" in the code)
+  Updated to the standard model of the project (discrete Gaussian with a
+  residual scale by participant; scripts/R/discrete_helpers.R):
+   - pilot parameters are now taken jointly from the discrete full-design
+     model M1 (script 04) instead of two different Student-t models;
+   - the sampling error of a language mean is no longer computed from a
+     formula that treats responses as exact values, but calibrated by
+     simulating slider data for one language and fitting the standard model
+     (@sec-calibration);
+   - results are cached instead of being refitted on every render, and the
+     summary in the text is computed from the results instead of hard-coded.
+  The SESOI is now the median participant residual SD of the latent percept
+  estimated by the standard model (previously: the median raw SD on flat
+  control trials, which is reported for comparison).
+-->
+```
 
 ```{r}
 #| label: setup
 #| include: FALSE
 
 if (!require("pacman")) install.packages("pacman")
-pacman::p_load(brms, here, tidyverse)
+pacman::p_load(brms, tidyverse, posterior, knitr, here)
+# MASS is only called as MASS::mvrnorm (loading it would mask dplyr::select)
+
+options(brms.backend = "cmdstanr")
+options(mc.cores = parallel::detectCores())
+
+theme_set(theme_minimal(base_size = 11))
 
 # global seed
 set.seed(211)
 
-# options to increase efficiency of brms models (optional)
-options(brms.backend = "cmdstanr")
-options(mc.cores = parallel::detectCores())
+# Find a project folder whether here() resolves to the repository root, to
+# 06_Analysis, or not at all (Quarto renders from the folder the .qmd is in).
+find_dir <- function(...) {
+  candidates <- c(
+    here::here("06_Analysis", ...),
+    here::here(...),
+    file.path("..", ...),
+    file.path(...)
+  )
+  hit <- candidates[dir.exists(candidates)][1]
+  if (is.na(hit)) {
+    stop("Could not find '", file.path(...), "'. here() resolves to ",
+         here::here(), ". Tried:\n", paste(candidates, collapse = "\n"))
+  }
+  normalizePath(hit)
+}
+
+data_dir  <- find_dir("data", "derived")
+model_dir <- find_dir("models")
+
+# shared helpers (slider coding, standard model, simulation of the critical contrast)
+helper_dir <- tryCatch(find_dir("scripts", "R"), error = function(e) find_dir("R"))
+source(file.path(helper_dir, "discrete_helpers.R"))
 
 ```
 
-# A smallest effect size of interest (SESOI) for RQ2.1
+```{r}
+#| label: design-constants
+#| include: FALSE
 
-When it comes to the critical question of whether there is meaningful language variation, the LOOIC-based model comparison provides no criterion for how large a between-language difference would need to be considered practically meaningful. We anchor the a smallest effect size of interest we deem theoretically interesting (SESOI; Lakens et al. 2018) in the measurement precision of the task itself: the median within-participant standard deviation (SD) of responses to the flat control trials (Δ𝑓 = 0), i.e. the noise with which a single listener reproduces a target that requires no perceptual repair. Matching-response SD is the standard precision measure for matching tasks (Hartmann, Rakerd & Packard, 1985). The SESOI is defined directly on this SD scale, comparing like with like: language populations should systematically differ more than a single listener differs within themselves. We used simulation to evaluate how well the study's planned design (minimally 20 languages, 60 participants each, see participant sample size justification below) is capable of detecting such a difference if it exists.
+# planned design
+n_lang <- 20    # core languages
+n_subj <- 60    # analysable participants per language
+rep_n  <- 2     # presentations per stimulus
 
-Note that the exclusion pipeline in `00_data_cleaning.qmd` screens participants partly on their control-trial behavior, so computing the floor on post-exclusion data trims it a slightly stricter (smaller) SESOI, i.e. the conservative direction — and describes the analyzable population that the Stage 2 models will actually see.
+# verdict threshold (same 95% standard as the sample-size justification)
+p_verdict <- 0.95
+
+# simulation size
+n_calib <- 100  # calibration fits of one language (@sec-calibration)
+n_sims  <- 200  # simulated studies per true tau
+
+```
+
+# Reading guide
+
+This document defines a smallest effect size of interest (SESOI) for the between-language variation addressed by RQ2.1 (@sec-sesoi) and uses simulation to evaluate whether the planned design (`r n_lang` languages with `r n_subj` participants each) can distinguish practically relevant from practically negligible variation (@sec-design). Simulated data follow the standard model of the project: a discrete Gaussian percept with a residual scale that varies by participant, recorded on the slider grid. All values are in semitones (ST) relative to the 150 Hz baseline unless stated otherwise. Code is folded by default.
+
+# A smallest effect size of interest (SESOI) for RQ2.1 {#sec-sesoi}
+
+When it comes to the critical question of whether there is meaningful language variation, the LOOIC-based model comparison provides no criterion for how large a between-language difference would need to be to be considered practically meaningful. We anchor a smallest effect size of interest (SESOI; Lakens et al. 2018) in the measurement precision of the task itself: the noise with which a single listener reproduces a pitch from one trial to the next. Matching-response SD is the standard precision measure for matching tasks (Hartmann, Rakerd & Packard 1985). The SESOI is defined directly on this SD scale, comparing like with like: language populations should differ systematically by more than a single listener differs from themselves.
+
+We take this noise from the standard model of the project rather than from raw response SDs. The model estimates a residual SD of the latent percept for every participant (log σ \~ 1 + (1 \| participant)). Raw SDs treat slider positions as exact values: a listener who always leaves the slider at the midpoint has a raw SD of 0, although their percept is not noise-free, it merely varies by less than one slider step. The model-based residual SD accounts for this, and it uses all of a participant's trials rather than only the 14 flat control trials. The SESOI τ\* is the median of the participants' residual SDs, estimated by the full-design model M1 (model-comparison supplement).
+
+Note that the exclusion pipeline (`00_data_cleaning.qmd`) screens participants partly on their control-trial behaviour, so computing the SESOI on post-exclusion data makes it slightly stricter (smaller), i.e. errs in the conservative direction, and describes the analysable population that the Stage 2 models will see.
 
 ```{r}
 #| label: sesoi
 
-# load in data
-xdata <- read_csv(here::here("data", "derived", "data_after_exclusion.csv"))
+full_file <- file.path(model_dir, "Q1_M1_discrete.rds")
+if (!file.exists(full_file)) {
+  stop("Model file ", full_file, " not found. Render 04_model_comparison_supplement.qmd first.")
+}
+xmdl_full <- readRDS(full_file)
 
-# median within-participant matching SD on flat control trials (Hz)
+# participant-level residual SDs of the latent percept (ST): posterior mean of
+# exp(log sigma_j) for every participant
+sigma_draws <- exp(coef(xmdl_full, summary = FALSE)$participantID[, , "sigma_Intercept"])
+sigma_part  <- colMeans(sigma_draws)
+
+# SESOI: median participant residual SD; the between-language SD tau is
+# compared with this value
+tau_star <- median(sigma_part)
+
+# for comparison: the earlier definition, the median raw SD on flat control
+# trials (Hz -> ST at 150 Hz)
+xdata <- read_csv(file.path(data_dir, "data_after_exclusion.csv")) |>
+  filter(!is.na(response_f_rel_st))
+
 flat_sd <- xdata |>
   filter(delta_f_raw == 0) |>
   group_by(participantID) |>
-  summarise(sd_hz = sd(response_f_rel))
+  summarise(sd_hz = sd(response_f_rel), .groups = "drop")
 
-delta_star_hz <- median(flat_sd$sd_hz)
-
-# convert to semitones at the 150 Hz reference
-delta_star <- 12 * log2((150 + delta_star_hz) / 150)
-
-# the SESOI applies directly on the SD scale: the between-language SD tau is
-# compared against the within-participant matching SD
-tau_star <- delta_star
-
-delta_star_hz   # ~2.4 Hz
-tau_star        # ~0.28 st
+tau_star_raw <- st(150 + median(flat_sd$sd_hz))
 
 ```
 
-# Design analysis
-
-With a SESOI in place we can ask: does the planned design distinguish practically relevant from practically negligible language variation? We run this at the planned design — 20 core languages, with 60 participants — rather than solving for a required sample size, because the binding constraint on estimating the between-language SD τ is the number of languages: 20 language means are the 20 observations from which τ is estimated, and this number is fixed by the minimal sample plan of the project. The per-language sample size only shrinks the sampling error of each language mean, with rapidly diminishing returns beyond \~60. This analysis targets the aggregate between-language variation τ: it is not designed to identify which specific languages differ, nor to test grouped contrasts such as tonal vs. non-tonal language populations, which remain part of the exploratory analyses.
-
-For the critical contrast (Δf0 = -10 vs +10 Hz at Δt = 140 ms, 2 repetitions per condition), each language's mean contrast has sampling variance (τ²_participant + σ²) / 50, so the language level reduces to a 20-point meta-analytic problem: a hierarchical model of 20 language means with known sampling error. This keeps each simulated study cheap (a 20-row brms fit).
-
-Participant-level parameters are drawn per simulation from the pilot posteriors — the fixed effect and by-participant contrast SD implied by `models/Q1_mono_model` (N = 3972), the residual SD from `models/model_simple_df0` — so pilot uncertainty is propagated throughout.
-
 ```{r}
-#| label: implied_parameters
+#| label: fig-sesoi
+#| fig-cap: "Residual SD of the latent percept per participant (points: posterior means, standard model M1). Solid line: median, used as the SESOI τ*. Dashed line: median raw SD on flat control trials (earlier definition), for comparison."
+#| fig-height: 3
 
-# load in models
-xmdl_full <- readRDS(here::here("models", "Q1_mono_model.rds"))
-xmdl      <- readRDS(here::here("models", "model_simple_df0.rds"))
-
-# residual sd: posterior draws
-sigma_draws <- as_draws_df(xmdl, variable = "sigma")$sigma
-
-# implied fixed effect and by-participant SD of the critical contrast:
-# per posterior draw, simulate hypothetical new participants from the fitted
-# random-effect distribution and predict both cells of the contrast
-n_new   <- 1000
-n_draws <- 2000
-
-f_levels <- sort(unique(xmdl_full$data$delta_f_raw_st_o))
-f_lo <- f_levels[4]   # -10 Hz
-f_hi <- f_levels[6]   # +10 Hz
-
-newdat <- expand_grid(
-  participantID = paste0("new_", seq_len(n_new)),
-  delta_f_raw_st_o = c(f_lo, f_hi),
-  delta_t_o = 140
-)
-
-draw_ids <- sample(ndraws(xmdl_full), n_draws)
-
-ep <- posterior_epred(
-  xmdl_full, newdata = newdat, draw_ids = draw_ids,
-  allow_new_levels = TRUE, sample_new_levels = "gaussian"
-)
-
-contrast <- ep[, newdat$delta_f_raw_st_o == f_hi] -
-            ep[, newdat$delta_f_raw_st_o == f_lo]
-
-par_draws <- tibble(
-  beta   = rowMeans(contrast),
-  tau_b1 = apply(contrast, 1, sd)
-)
+tibble(sigma = sigma_part) |>
+  ggplot(aes(x = sigma)) +
+  geom_density(fill = "grey70", alpha = 0.6) +
+  geom_point(y = 0, size = 3, pch = 21, colour = "white", fill = "grey30") +
+  geom_vline(xintercept = tau_star) +
+  geom_vline(xintercept = tau_star_raw, lty = "dashed") +
+  scale_x_log10() +
+  labs(x = "participant residual SD (ST, log scale)", y = NULL)
 
 ```
 
-Per simulated study we draw 20 true language means (SD = the true between-language τ), add their sampling error, fit the meta-analytic model, and record the posterior of between-language variation. Verdicts follow the posterior probability relative to the SESOI τ\*, using the same 95% standard as the sample size estimation:
+The median participant residual SD is **τ\* = `r round(tau_star, 3)` ST** (`r round(hz(tau_star) - 150, 2)` Hz at 150 Hz). For comparison, the median raw SD on the flat control trials is `r round(tau_star_raw, 3)` ST; `r sum(flat_sd$sd_hz == 0)` of `r nrow(flat_sd)` participants have a raw SD of 0 there.
 
-- *practically relevant*: P(τ \> τ\*) ≥ 0.95
-- *practically negligible*: P(τ \< τ\*) ≥ 0.95
-- otherwise inconclusive.
+# Design analysis {#sec-design}
 
-True τ is varied over 0, τ\*/2, τ\*, 1.5 τ\*, and 2 τ\* (boundary cases at τ\* should come out inconclusive).
+With a SESOI in place we can ask: does the planned design distinguish practically relevant from practically negligible language variation? We run this at the planned design (`r n_lang` core languages with `r n_subj` participants each) rather than solving for a required sample size, because the binding constraint on estimating the between-language SD τ is the number of languages: the `r n_lang` language means are the observations from which τ is estimated, and this number is fixed by the minimal sample plan of the project. The per-language sample size only shrinks the sampling error of each language mean, with rapidly diminishing returns beyond \~60. This analysis targets the aggregate between-language variation τ: it is not designed to identify which specific languages differ, nor to test grouped contrasts such as tonal vs. non-tonal language populations, which remain part of the exploratory analyses.
+
+For the critical contrast (Δf0 = −10 vs +10 Hz at Δt = 140 ms, `r rep_n` presentations per stimulus), the language level reduces to a `r n_lang`-point meta-analytic problem: a hierarchical model of `r n_lang` language means, each estimated with a known sampling error. This keeps each simulated study cheap (a `r n_lang`-row brms fit). The sampling error of a language mean is calibrated with the standard model (@sec-calibration).
+
+## Pilot parameters
+
+All participant-level parameters are drawn jointly from the posterior of the discrete full-design model M1 (script 04), as in the sample-size justification: the population effect of the critical contrast, the between-participant variation in cell means and effects, and the participant-specific residual scale.
 
 ```{r}
-#| label: design_simulation
+#| label: implied-parameters
 
-# true between-language variation
-tau_grid <- c(0, tau_star / 2, tau_star, 1.5 * tau_star, 2 * tau_star)
+# joint posterior draws (critical_contrast_draws() in discrete_helpers.R)
+par_draws <- critical_contrast_draws(xmdl_full, n_new = 1000, n_draws = 2000)
 
-# planned design
-n_lang <- 20
+```
 
-# analyzable participants per language: 60 as recommended 
-n_subj_grid <- 60
+```{r}
+#| label: tbl-parameters
+#| tbl-cap: "Posterior medians and 95% intervals of the pilot parameters used in the simulation."
 
-# number of sims per specification
-n_sims <- 200
+par_draws |>
+  mutate(sigma_typical = exp(log_sigma), .after = log_sigma) |>
+  pivot_longer(everything(), names_to = "parameter") |>
+  group_by(parameter) |>
+  summarise(median = median(value), lower = quantile(value, 0.025),
+            upper = quantile(value, 0.975), .groups = "drop") |>
+  mutate(parameter = recode(parameter,
+                            intercept     = "Mean percept of the two cells (ST)",
+                            beta_pilot    = "Effect −10 vs +10 Hz (ST)",
+                            ran_int       = "SD of participant intercepts (ST)",
+                            ran_slope     = "SD of participant effects (ST)",
+                            ran_cor       = "Intercept–effect correlation",
+                            log_sigma     = "log residual SD of a typical participant",
+                            sigma_typical = "Residual SD of a typical participant (ST)",
+                            sd_log_sigma  = "Between-participant SD of log residual SD"),
+         across(where(is.numeric), \(x) round(x, 3))) |>
+  kable()
 
-# meta-analytic model: language means with known sampling error
-formula_lang = brms::bf(contrast | se(se_j) ~ 1 + (1 | language))
+```
 
-# my priors (same widths as in 03_sample_size_estimation)
-mypriors <- c(
-              brms::prior(cauchy(0, 0.38),
-                    class = "Intercept"),
-              brms::prior(cauchy(0, 0.38),
-                    class = "sd")
-              )
+## Sampling error of a language mean {#sec-calibration}
 
-# Container for results
-tau_list <- list()
+In the earlier version of this analysis, the sampling error of a language mean was computed as $\sqrt{(\tau^2_{participant} + \sigma^2) / n}$, which treats responses as exact values with one residual SD for all participants. Under the standard model, two things change: participants differ in their residual SD, and the slider records only the nearest position, which loses information, especially for small effects that often leave the slider at the midpoint. Instead of approximating both analytically, we calibrate the sampling error directly: we simulate the slider data of one language with `r n_subj` participants (`sim_slider_data()`), fit the standard model of the critical contrast (as in the sample-size justification), and record the posterior SD of the contrast. Each calibration run uses its own joint draw of the pilot parameters, so pilot uncertainty is propagated.
 
-# Loop through sample sizes, true language variation, and fit models
-for (h in seq_along(n_subj_grid)) {
-  for (i in seq_along(tau_grid)) {
-    # Inner loop over simulations
-    for (j in 1:n_sims) {
+```{r}
+#| label: calibration
+#| results: hide
+# >>> FLAG: n_calib fits of the standard model with n_subj participants each
+# (about as long as n_calib fits of the sample-size simulation at this sample
+# size; see the bookkeeping table of the sample-size supplement). Results are appended after every fit;
+# rendering again continues where an interrupted run stopped. Delete the file
+# to start from scratch, e.g. after changing the pilot model or n_subj.
+# >>> FLAG: the posterior SD of a single fit is used as the sampling error of the
+# language mean. With n_subj = 60 the priors have little influence, so it
+# approximates the frequentist standard error closely; the table below compares
+# it with the spread of the estimates across calibration runs.
 
-    # one joint posterior draw per simulated dataset
-    k <- sample(nrow(par_draws), 1)
-    s <- sample(sigma_draws, 1)
+calib_file <- file.path(data_dir, paste0("language_variance_calibration_n", n_subj, ".csv"))
+done <- if (file.exists(calib_file)) read_csv(calib_file, show_col_types = FALSE) else tibble(run = integer())
+todo <- setdiff(seq_len(n_calib), done$run)
 
-    # sampling error of a language mean with n_subj participants
-    se_j <- sqrt((par_draws$tau_b1[k]^2 + s^2) / n_subj_grid[h])
+if (length(todo) > 0) {
+  pars_median <- par_draws |> summarise(across(everything(), median))
 
-    # simulate language means
-    dat_sim <- data.frame(
-      language = factor(seq_len(n_lang)),
-      contrast = par_draws$beta[k] + rnorm(n_lang, 0, tau_grid[i]) + rnorm(n_lang, 0, se_j),
-      se_j     = se_j
-    )
+  # compile once on a small data set
+  template <- brm(sim_formula(),
+                  data = sim_slider_data(20, rep_n, pars_median$intercept, pars_median$beta_pilot,
+                                         pars_median$ran_int, pars_median$ran_slope,
+                                         pars_median$ran_cor, pars_median$log_sigma,
+                                         pars_median$sd_log_sigma),
+                  family = gaussian(), prior = sim_priors(),
+                  chains = 1, iter = 200, init = 0, refresh = 0, seed = 1)
 
-    if (h == 1 & i == 1 & j == 1) {
-      fit0 <- brm(
-        formula = formula_lang,
-        data = dat_sim,
-        iter = 4000,
-        warmup = 2000,
-        control = list(adapt_delta = 0.90),
-        prior = mypriors
-      )
-      fit <- fit0
-    } else {
-      # same model, new data; recompile = FALSE reuses the compiled program
-      fit <- update(fit0, newdata = dat_sim, recompile = FALSE)
-    }
-
-    # posterior of the between-language SD
-    tau_post <- as_draws_df(fit, variable = "sd_language__Intercept")$sd_language__Intercept
-
-    tau_list[[paste0("nsubj", h, "_tau", i, "_sim", j)]] <-
-      data.frame(n_subj    = n_subj_grid[h],
-                 tau_true  = tau_grid[i],
-                 sim_n     = j,
-                 tau_med   = median(tau_post),
-                 p_gt_star = mean(tau_post > tau_star),
-                 p_lt_star = mean(tau_post < tau_star))
-    }
+  for (r in todo) {
+    set.seed(5000 + r)
+    k  <- sample(nrow(par_draws), 1)
+    pd <- par_draws[k, ]
+    dat <- sim_slider_data(n_subj, rep_n, pd$intercept, pd$beta_pilot, pd$ran_int,
+                           pd$ran_slope, pd$ran_cor, pd$log_sigma, pd$sd_log_sigma)
+    fit <- update(template, newdata = dat, recompile = FALSE,
+                  chains = 4, iter = 4000, warmup = 2000, init = 0,
+                  control = list(adapt_delta = 0.9), seed = 5000 + r, refresh = 0)
+    b <- as_draws_df(fit, variable = "b_delta_f1")$b_delta_f1
+    # analytic sampling error under the earlier formula, for comparison:
+    # participant contrast variance = SD(effects)^2 + E[sigma_j^2] * (1/rep_n + 1/rep_n),
+    # with E[sigma_j^2] = exp(2 * log_sigma + 2 * sd_log_sigma^2) for log-normal sigma_j
+    e_sigma2 <- exp(2 * pd$log_sigma + 2 * pd$sd_log_sigma^2)
+    write_csv(tibble(run = r, draw = k,
+                     beta_true = pd$beta_pilot,
+                     estimate  = mean(b),
+                     se_model  = sd(b),
+                     se_exact_values = sqrt((pd$ran_slope^2 + e_sigma2 * 2 / rep_n) / n_subj),
+                     midpoint_share  = mean(dat$response_f == 150)),
+              calib_file, append = file.exists(calib_file))
   }
 }
 
-```
-
-# Results
-
-```{r}
-#| label: extract_results
-
-# wrangle loop results
-loop_results <- bind_rows(tau_list)
-
-# save results
-write.csv(loop_results, here::here("data", "derived", "language_variance_analysis.csv"))
+calib <- read_csv(calib_file, show_col_types = FALSE) |> filter(run <= n_calib)
 
 ```
 
 ```{r}
-#| label: design_results
-#| tbl-cap: "Verdict rates per true between-language tau (proportion of simulated studies)."
+#| label: tbl-calibration
+#| tbl-cap: !expr 'paste0("Calibration of the sampling error of one language mean (", n_subj, " participants; ", nrow(calib), " simulated languages). Model-based: posterior SD of the contrast under the standard model. Exact-value formula: the analytic error used in the earlier version. Empirical: SD of (estimate − true effect) across calibration runs.")'
 
-loop_results <- read_csv(here::here("data", "derived", "language_variance_analysis.csv"))
-
-loop_results |>
-  group_by(n_subj, tau_true) |>
-  summarise(
-    relevant     = mean(p_gt_star >= 0.95),
-    negligible   = mean(p_lt_star >= 0.95),
-    inconclusive = mean(p_gt_star < 0.95 & p_lt_star < 0.95),
-    tau_med      = median(tau_med)
-  )
+calib |>
+  summarise(`Model-based SE (median)` = median(se_model),
+            `Model-based SE (95% range)` = paste(round(quantile(se_model, c(0.025, 0.975)), 3),
+                                                 collapse = "–"),
+            `Exact-value formula (median)` = median(se_exact_values),
+            `Ratio model-based / formula (median)` = median(se_model / se_exact_values),
+            `Empirical SD of estimation error` = sd(estimate - beta_true),
+            `Midpoint responses (median)` = scales::percent(median(midpoint_share), accuracy = 1)) |>
+  mutate(across(where(is.numeric), \(x) round(x, 3))) |>
+  pivot_longer(everything(), names_to = "Quantity", values_to = "Value",
+               values_transform = as.character) |>
+  kable()
 
 ```
 
-In our run: when the true language variation is zero, 100% of simulated studies affirm *practically negligible* effects, and 99% still do at half the SESOI; at exactly τ\*, \~90% are inconclusive, as a boundary case should be; at 1.5 τ\*, 75% detect *practically relevant* variation, rising to 100% at 2 τ\*. Median estimated τ tracks the true value closely at all levels, i.e. estimation is essentially unbiased. With the SESOI in place, the already-planned design therefore supports an interpretable answer to RQ2.1 in both directions: it reliably certifies independence for true variation at or below half the SESOI, reliably detects dependence at or above 2 τ\*, and is explicitly agnostic in between.
+## Simulation of the language level
+
+Per simulated study, we take one calibration run (its true effect and its sampling error), draw `r n_lang` true language means around that effect with SD equal to the true between-language variation τ, add their sampling error, fit the meta-analytic model, and record the posterior of τ. Verdicts follow the posterior probability relative to the SESOI τ\*, using the same 95% standard as the sample-size justification:
+
+- *practically relevant*: P(τ \> τ\*) ≥ `r p_verdict`
+- *practically negligible*: P(τ \< τ\*) ≥ `r p_verdict`
+- otherwise inconclusive.
+
+True τ is varied over 0, τ\*/2, τ\*, 1.5 τ\* and 2 τ\* (cases at τ\* itself should come out inconclusive).
+
+```{r}
+#| label: design-simulation
+#| results: hide
+# >>> FLAG: the language means are treated as estimated with a known, common
+# sampling error (equal n per language). The Stage 2 analysis fits the full
+# discrete hierarchical model with by-language effects; the meta-analytic
+# shortcut assumes that it recovers the language means with the calibrated
+# precision.
+
+tau_grid <- c(0, tau_star / 2, tau_star, 1.5 * tau_star, 2 * tau_star)
+
+# meta-analytic model: language means with known sampling error
+formula_lang <- brms::bf(contrast | se(se_j) ~ 1 + (1 | language))
+
+# priors (same widths as in the sample-size justification)
+priors_lang <- c(
+  brms::prior(cauchy(0, 0.38), class = "Intercept"),
+  brms::prior(cauchy(0, 0.38), class = "sd")
+)
+
+design_file <- file.path(data_dir, paste0("language_variance_analysis_discrete_n", n_subj, ".csv"))
+
+# rerun if there are no cached results, or if they were computed for a different SESOI
+cache_ok <- file.exists(design_file) && {
+  old <- read_csv(design_file, show_col_types = FALSE)
+  isTRUE(all.equal(unique(old$tau_true[abs(old$tau_ratio - 1) < 1e-9]), tau_star, tolerance = 1e-6))
+}
+
+if (!cache_ok) {
+
+  sim_language_means <- function(tau_true) {
+    cr <- calib[sample(nrow(calib), 1), ]
+    tibble(language = factor(seq_len(n_lang)),
+           contrast = cr$beta_true + rnorm(n_lang, 0, tau_true) + rnorm(n_lang, 0, cr$se_model),
+           se_j     = cr$se_model)
+  }
+
+  set.seed(211)
+  fit0 <- brm(formula_lang, data = sim_language_means(0), prior = priors_lang,
+              iter = 4000, warmup = 2000, control = list(adapt_delta = 0.9),
+              refresh = 0, seed = 1)
+
+  design_results <- crossing(tau_i = seq_along(tau_grid), sim = seq_len(n_sims)) |>
+    pmap_dfr(function(tau_i, sim) {
+      set.seed(10000 * tau_i + sim)
+      dat <- sim_language_means(tau_grid[tau_i])
+      fit <- update(fit0, newdata = dat, recompile = FALSE, refresh = 0,
+                    seed = 10000 * tau_i + sim)
+      tau_post <- as_draws_df(fit, variable = "sd_language__Intercept")$sd_language__Intercept
+      tibble(n_subj    = n_subj,
+             tau_true  = tau_grid[tau_i],
+             tau_ratio = tau_grid[tau_i] / tau_star,
+             sim       = sim,
+             se_j      = dat$se_j[1],
+             tau_med   = median(tau_post),
+             p_gt_star = mean(tau_post > tau_star),
+             p_lt_star = mean(tau_post < tau_star))
+    }, .progress = TRUE)
+
+  write_csv(design_results, design_file)
+}
+
+design_results <- read_csv(design_file, show_col_types = FALSE)
+
+```
+
+# Results {#sec-results}
+
+```{r}
+#| label: design-results
+
+verdicts <- design_results |>
+  group_by(tau_ratio, tau_true) |>
+  summarise(relevant     = mean(p_gt_star >= p_verdict),
+            negligible   = mean(p_lt_star >= p_verdict),
+            inconclusive = mean(p_gt_star < p_verdict & p_lt_star < p_verdict),
+            tau_med      = median(tau_med),
+            .groups = "drop")
+
+rate <- function(r, what) scales::percent(verdicts[[what]][abs(verdicts$tau_ratio - r) < 1e-9], accuracy = 1)
+
+```
+
+```{r}
+#| label: tbl-design-results
+#| tbl-cap: "Verdict rates per true between-language τ (proportion of simulated studies), and the median posterior median of τ."
+
+verdicts |>
+  transmute(`True τ` = paste0(c("0", "τ*/2", "τ*", "1.5 τ*", "2 τ*")[match(round(tau_ratio, 2), c(0, 0.5, 1, 1.5, 2))],
+                              " (", round(tau_true, 3), " ST)"),
+            `Practically relevant` = scales::percent(relevant, accuracy = 1),
+            `Practically negligible` = scales::percent(negligible, accuracy = 1),
+            Inconclusive = scales::percent(inconclusive, accuracy = 1),
+            `Median estimated τ` = round(tau_med, 3)) |>
+  kable()
+
+```
+
+```{r}
+#| label: fig-design-results
+#| fig-cap: "Verdict rates by true between-language variation τ, in multiples of the SESOI τ*."
+#| fig-height: 3.5
+
+verdicts |>
+  pivot_longer(c(relevant, negligible, inconclusive), names_to = "verdict", values_to = "rate") |>
+  mutate(verdict = factor(verdict, levels = c("negligible", "inconclusive", "relevant"),
+                          labels = c("practically negligible", "inconclusive", "practically relevant"))) |>
+  ggplot(aes(x = tau_ratio, y = rate, colour = verdict)) +
+  geom_line(linewidth = 1) +
+  geom_point(size = 2) +
+  scale_x_continuous(breaks = c(0, 0.5, 1, 1.5, 2), labels = c("0", "τ*/2", "τ*", "1.5 τ*", "2 τ*")) +
+  scale_y_continuous(labels = scales::percent, limits = c(0, 1)) +
+  scale_colour_manual(values = c("#31688E", "grey50", "#B12A90")) +
+  labs(x = "true between-language variation", y = "share of simulated studies", colour = NULL) +
+  theme(legend.position = "bottom")
+
+```
+
+When the true language variation is zero, `r rate(0, "negligible")` of simulated studies conclude that it is *practically negligible*, and `r rate(0.5, "negligible")` still do at half the SESOI. At exactly τ\*, `r rate(1, "inconclusive")` are inconclusive, as a boundary case should be. At 1.5 τ\*, `r rate(1.5, "relevant")` detect *practically relevant* variation, and `r rate(2, "relevant")` at 2 τ\*. These rates take into account the discreteness of the slider responses and the differences in response consistency between participants, through the calibrated sampling error of each language mean (median `r round(median(calib$se_model), 3)` ST, `r round(median(calib$se_model / calib$se_exact_values), 2)` times the error implied by treating responses as exact values).
+
+# Session information {.unnumbered}
+
+::: {.callout-note collapse="true"}
+## R session
+
+```{r}
+#| label: session-info
+#| echo: false
+sessionInfo()
+```
+:::

@@ -1,0 +1,501 @@
+---
+title: "Supplementary Material: Pilot estimate for sample-size planning"
+author: Timo Roettger
+date: today
+format:
+  html:
+    embed-resources: true
+    toc: true
+    toc-depth: 3
+    number-sections: true
+    code-fold: true
+    code-summary: "Show code"
+    code-tools: true
+    fig-width: 8
+    fig-height: 5
+    fig-dpi: 150
+    df-print: kable
+execute:
+  echo: true
+  warning: false
+  message: false
+editor: visual
+---
+
+```{r}
+#| label: setup
+#| include: FALSE
+
+if (!require("pacman")) install.packages("pacman")
+pacman::p_load(brms, tidyverse, tidybayes, posterior, bayesplot, patchwork, knitr, here)
+
+options(brms.backend = "cmdstanr")
+options(mc.cores = parallel::detectCores())
+
+theme_set(theme_minimal(base_size = 11))
+
+# Find a project folder whether here() resolves to the repository root, to
+# 06_Analysis, or not at all (Quarto renders from the folder the .qmd is in).
+find_dir <- function(...) {
+  candidates <- c(
+    here::here("06_Analysis", ...),
+    here::here(...),
+    file.path("..", ...),
+    file.path(...)
+  )
+  hit <- candidates[dir.exists(candidates)][1]
+  if (is.na(hit)) {
+    stop("Could not find '", file.path(...), "'. here() resolves to ",
+         here::here(), ". Tried:\n", paste(candidates, collapse = "\n"))
+  }
+  normalizePath(hit)
+}
+
+data_dir  <- find_dir("data", "derived")
+model_dir <- find_dir("models")
+
+# shared helpers (slider coding, model specification, checks)
+helper_dir <- tryCatch(find_dir("scripts", "R"), error = function(e) find_dir("R"))
+source(file.path(helper_dir, "discrete_helpers.R"))
+
+```
+
+```{r}
+#| label: load-data
+#| include: FALSE
+
+xdata <- read_csv(file.path(data_dir, "data_after_exclusion.csv")) |>
+  filter(!is.na(response_f_rel_st))
+
+```
+
+# Reading guide
+
+This document estimates a single effect from the pilot data, which informs the target sample size: the difference in perceived pitch between a −10 Hz and a +10 Hz onset perturbation at the longest slope duration (140 ms). It describes the model and its priors (@sec-model), checks the priors (@sec-prior-check), the sampling (@sec-diagnostics) and the fit to the data (@sec-ppc), reports the estimate (@sec-estimate) and the directional evidence ratio (@sec-evidence), compares it with the continuous model used in earlier drafts (@sec-sensitivity), and compares the precision obtained from one versus two presentations of each stimulus (@sec-repetitions).
+
+All responses are expressed in semitones (ST) relative to the 150 Hz baseline. Code is folded by default; click "Show code" to expand.
+
+# Pilot estimate
+
+## Model {#sec-model}
+
+In Bayesian models, we approximate a posterior distribution, that is, a distribution of plausible parameter values given the data, the model and prior assumptions about the parameter values. Because computing the posterior exactly is costly, we draw a large sample of plausible values from it and quantify our uncertainty by summarising this sample (see Vasishth et al. 2018, and Franke & Roettger 2019 for tutorials using examples from speech science).
+
+We restrict this analysis to the longest slope duration (140 ms) and the **smallest** symmetric perturbations (−10 Hz and +10 Hz). This is the smallest effect at the duration that should be most favourable to perception, i.e. a conservative but realistic effect to plan the sample size for.
+
+```{r}
+#| label: model-data
+
+target_cond <- 10
+
+xdata_red <- xdata |>
+  filter(delta_t == 140,
+         delta_f_raw %in% c(-target_cond, target_cond)) |>
+  mutate(delta_f_num = delta_f_raw,                 # numeric copy for checks
+         delta_f_raw = factor(delta_f_raw)) |>
+  add_slider_intervals("response_f")               # interval bounds, censoring codes
+
+# sanity check: level order assumed by the contrast coding below
+stopifnot(identical(levels(xdata_red$delta_f_raw), c("-10", "10")))
+
+# deviation coding (-10 -> -0.5, +10 -> +0.5): the coefficient is the full
+# difference between the two conditions, and the intercept is their mean
+contrasts(xdata_red$delta_f_raw) <- c(-0.5, 0.5)
+
+```
+
+The model contains `r nrow(xdata_red)` trials from `r n_distinct(xdata_red$participantID)` participants (`r round(nrow(xdata_red) / n_distinct(xdata_red$participantID), 1)` trials per participant on average).
+
+**Measurement model.** Responses are positions on a slider with 21 steps of 5 Hz (100–200 Hz). We assume that each listener forms a continuous pitch percept $y^*_{ij}$ (in ST), and that the slider records the position $k$ whose ±2.5 Hz interval $[l_k, u_k]$ contains it. The probability of response $k$ is the Gaussian probability mass in that interval; the two end positions are open-ended:
+
+$$
+P(y_{ij} = k) = \Phi\!\left(\frac{u_k - \mu_{ij}}{\sigma_j}\right) - \Phi\!\left(\frac{l_k - \mu_{ij}}{\sigma_j}\right)
+$$
+
+**Mean and residual scale.** The mean of the percept depends on the perturbation, with by-participant random intercepts and slopes; the residual scale $\sigma_j$ varies by participant:
+
+$$
+\mu_{ij} = \beta_0 + \beta_1 x_{ij} + u_{0j} + u_{1j} x_{ij}, \qquad
+\log \sigma_j = \gamma_0 + v_j, \quad v_j \sim N(0, \tau)
+$$
+
+where $x_{ij}$ is the contrast-coded perturbation (−0.5 / +0.5), $\beta_1$ the difference between conditions, $u_{0j}, u_{1j}$ the participant-specific deviations, and $\tau$ the between-participant SD of the log residual scale. Participants differ strongly in how consistently they use the slider (some leave it at the midpoint on almost every trial); a participant-specific residual scale captures this, and the discrete likelihood keeps it estimable (a continuous likelihood would grow without bound for participants with only midpoint responses). See `discrete_helpers.R` for details.
+
+```{r}
+#| label: formula-priors
+# with 2 presentations x 2 stimuli, each participant contributes only
+# about 4 responses to this model, so the participant-specific residual scales
+# are weakly identified and their prior matters. The full-design model of the
+# model-comparison supplement (about 120 responses per participant) estimates
+# them much more precisely; the sample-size simulation takes them from there.
+
+formula_d_f0 <- discrete_formula("delta_f_raw + (delta_f_raw | participantID)")
+
+# Prior scale for the contrast. The conventional psychoacoustic approximation
+# after Rossi (1971, 1978) puts the perceived pitch of a glide at about 1/3 of
+# its excursion. We use it only as an order-of-magnitude scale: for ±10 Hz it
+# corresponds to ±3.33 Hz, a difference of ~0.76 ST; half of that (0.38 ST) is
+# the prior scale. (The weighted time-average model of onset pitch used as a
+# benchmark elsewhere predicts more recovery for this contrast; the heavy
+# Cauchy tails cover it comfortably.)
+ceiling_st <- st(150 + target_cond / 3)
+
+mean_priors <- c(
+  # contrast of interest, bounded by the largest difference the slider allows
+  brms::prior(cauchy(0, 0.38), class = "b", lb = -12, ub = 12),
+  # grand mean: wide, bounded by the slider range (same prior as the RQ1 models)
+  brms::prior(cauchy(0, 2), class = "Intercept", lb = -7.01955, ub = 4.98045),
+  # by-participant SDs of the mean structure
+  brms::prior(cauchy(0, 0.38), class = "sd", ub = 12),
+  brms::prior(lkj(1), class = "cor")
+)
+
+mypriors <- discrete_priors(mean_priors)   # adds the priors for log(sigma)
+
+```
+
+```{r}
+#| label: tbl-priors
+#| tbl-cap: "Priors (scales in semitones). The contrast prior scale is half the difference implied by the ⅓ approximation (0.76 ST). The priors for the residual scale follow from the geometry of the slider (see discrete_helpers.R): the median participant residual SD is 1 ST with a 95% prior range of 0.14–7.1 ST, and participants two SDs apart differ in residual SD by a factor of about 15 at the prior median."
+
+tibble(
+  Parameter = c("Difference −10 vs +10 Hz (β1)", "Intercept (β0)",
+                "By-participant SDs of the mean", "Random-effect correlation",
+                "Intercept of log σ (γ0)", "Between-participant SD of log σ (τ)"),
+  Prior = c("Cauchy(0, 0.38), bounded ±12", "Cauchy(0, 2), bounded to slider range",
+            "Cauchy(0, 0.38), upper bound 12", "LKJ(1)",
+            "Normal(0, 1)", "Half-normal(0, 1)")
+) |>
+  kable()
+
+```
+
+## Prior predictive check {#sec-prior-check}
+
+```{r}
+#| label: fit-priors
+#| results: hide
+
+# samples from the priors only (data are ignored)
+simple_model_d_f0_priors <- fit_discrete(
+  formula_d_f0, data = xdata_red, prior = mypriors,
+  file_name = "model_simple_df0_discrete_priors", model_dir = model_dir,
+  threads = 1, add_loo = FALSE,
+  sample_prior = "only",
+  control = list(adapt_delta = 0.99, max_treedepth = 10)
+)
+
+```
+
+```{r}
+#| label: fig-prior
+#| fig-cap: "Prior distributions. Left: difference between −10 Hz and +10 Hz (dashed lines: ±0.76 ST implied by the ⅓ approximation). Right: residual SD of a typical participant, exp(γ0), on a log scale (dashed line: one slider step at the midpoint, 0.57 ST)."
+#| fig-height: 3.5
+
+prior_draws <- as_draws_df(simple_model_d_f0_priors,
+                           variable = c("b_delta_f_raw1", "b_sigma_Intercept"))
+
+p_b <- ggplot(prior_draws, aes(x = b_delta_f_raw1)) +
+  stat_slab(slab_color = "darkred", slab_fill = alpha("darkred", 0.5),
+            fill = NA, color = NA, outline_bars = FALSE) +
+  geom_vline(xintercept = c(-2 * ceiling_st, 2 * ceiling_st), lty = "dashed") +
+  scale_x_continuous(breaks = seq(-12, 12, 6)) +
+  coord_cartesian(xlim = c(-12, 12)) +
+  labs(x = "prior difference between conditions (ST)", y = NULL) +
+  theme(axis.text.y = element_blank())
+
+p_s <- ggplot(prior_draws, aes(x = exp(b_sigma_Intercept))) +
+  stat_slab(slab_color = "#31688E", slab_fill = alpha("#31688E", 0.5),
+            fill = NA, color = NA) +
+  geom_vline(xintercept = 2 * half_step_st, lty = "dashed") +
+  scale_x_log10(breaks = c(0.1, 0.3, 1, 3, 10)) +
+  labs(x = "prior residual SD of a typical participant (ST)", y = NULL) +
+  theme(axis.text.y = element_blank())
+
+p_b | p_s
+
+```
+
+The prior for the contrast covers all values the slider allows, but places most of its mass on differences up to about the size implied by the ⅓ approximation. The prior for the residual scale ranges from noise well below one slider step to noise that would spread responses over the whole slider.
+
+## Model fit {#sec-diagnostics}
+
+```{r}
+#| label: fit-model
+#| results: hide
+
+simple_model_d_f0 <- fit_discrete(
+  formula_d_f0, data = xdata_red, prior = mypriors,
+  file_name = "model_simple_df0_discrete", model_dir = model_dir,
+  threads = 1, add_loo = FALSE,
+  iter = 8000, warmup = 2000,
+  control = list(adapt_delta = 0.99, max_treedepth = 10)
+)
+
+```
+
+```{r}
+#| label: tbl-convergence
+#| tbl-cap: "Sampling diagnostics. R̂ should be < 1.01, bulk and tail ESS > 400, there should be no divergent transitions, and E-BFMI should be > 0.3."
+
+conv_diag(simple_model_d_f0, max_treedepth = 10) |>
+  mutate(`posterior draws` = ndraws(simple_model_d_f0), .before = 1) |>
+  mutate(`max R̂` = round(`max R̂`, 3),
+         `min E-BFMI` = round(`min E-BFMI`, 2),
+         across(c(`min bulk ESS`, `min tail ESS`, `mean steps per iteration`), round),
+         across(c(`warmup (min)`, `sampling (min)`), \(x) round(x, 1)),
+         `wall-clock (min)` = round(read_fit_time("model_simple_df0_discrete", model_dir), 1)) |>
+  pivot_longer(everything(), names_to = "Diagnostic", values_to = "Value",
+               values_transform = as.character) |>
+  kable()
+
+```
+
+The posterior is summarised from `r format(ndraws(simple_model_d_f0), big.mark = ",")` draws (4 chains × 6,000 post-warmup iterations).
+
+```{r}
+#| label: fig-trace
+#| fig-cap: "Trace plots of the population-level parameters (including the intercept of log σ), the by-participant SDs and the between-participant SD of log σ."
+#| fig-height: 6
+
+trace_vars <- variables(simple_model_d_f0)
+trace_vars <- trace_vars[grepl("^b_|^sd_", trace_vars)]
+mcmc_plot(simple_model_d_f0, type = "trace", variable = trace_vars)
+
+```
+
+## Posterior predictive check {#sec-ppc}
+
+Simulated responses are mapped onto the slider grid before they are compared with the observed responses, so that both are on the scale on which responses were given. We check the distribution over slider positions, and for each participant the response SD and the share of midpoint responses, which the participant-specific residual scale is meant to capture.
+
+```{r}
+#| label: ppc
+
+yrep <- ppc_draws_slider(simple_model_d_f0, ndraws = 200)
+
+ppc_data <- xdata_red |>
+  transmute(response_f_rel_st, delta_f_raw = delta_f_num, delta_t, participantID)
+
+ppc_res <- ppc_checks(yrep, ppc_data)
+
+```
+
+```{r}
+#| label: fig-ppc
+#| fig-cap: "Posterior predictive checks on the slider grid. Left: share of responses at each slider position (bars: observed; point ranges: posterior predictive mean and 95% interval; square-root scale). Middle and right: response SD and share of midpoint responses per participant (crosses: observed; lines: 95% posterior predictive intervals; participants ordered by the observed value)."
+#| fig-height: 4.5
+
+obs_pos  <- tibble(hz = slider_hz, observed = position_share(xdata_red$response_f_rel_st))
+pred_pos <- ppc_positions(yrep)
+
+p_pos <- ggplot(pred_pos, aes(x = hz)) +
+  geom_col(data = obs_pos, aes(y = observed), fill = "grey80", width = 4) +
+  geom_pointrange(aes(y = pred_mean, ymin = lower, ymax = upper),
+                  colour = "#B12A90", size = 0.15, linewidth = 0.4) +
+  scale_x_continuous(breaks = seq(100, 200, 20)) +
+  scale_y_sqrt(labels = scales::percent) +
+  labs(x = "slider position (Hz)", y = "share of responses")
+
+plot_part <- function(stat_name, xlab) {
+  ppc_res |>
+    filter(stat == stat_name) |>
+    mutate(key = fct_reorder(key, observed)) |>
+    ggplot(aes(y = key)) +
+    geom_linerange(aes(xmin = lower, xmax = upper), colour = "#B12A90", linewidth = 0.6) +
+    geom_point(aes(x = observed), shape = 4, size = 1.5) +
+    labs(x = xlab, y = "participant") +
+    theme(axis.text.y = element_blank(), panel.grid.major.y = element_blank())
+}
+
+p_pos | plot_part("participant_sd", "response SD (ST)") |
+  plot_part("participant_midpoint", "midpoint share")
+
+```
+
+```{r}
+#| label: tbl-ppc
+#| tbl-cap: "Proportion of participants (and of the two conditions) whose observed statistic falls inside the 95% posterior predictive interval."
+
+ppc_res |>
+  group_by(Statistic = ppc_stat_names[stat]) |>
+  summarise(Groups = n(), Coverage = scales::percent(mean(covered), accuracy = 1)) |>
+  kable()
+
+```
+
+## Estimate {#sec-estimate}
+
+```{r}
+#| label: estimate
+
+fe  <- fixef(simple_model_d_f0)
+est <- fe["delta_f_raw1", ]
+
+```
+
+The model estimates a difference of `r round(est["Estimate"], 2)` ST between −10 Hz and +10 Hz (95% CrI `r round(est["Q2.5"], 2)` to `r round(est["Q97.5"], 2)` ST), i.e. listeners recover `r scales::percent(est["Estimate"] / (st(160) - st(140)), accuracy = 1)` of the physical difference of `r round(st(160) - st(140), 2)` ST. The estimate refers to the mean of the latent percept. Note that the "Pilot" target effect of the sample-size simulation is derived from the full-design model M1 (model-comparison supplement) rather than from this two-cell model, because the full-design model also provides the variance components and residual scales; see the sample-size supplement for its value.
+
+```{r}
+#| label: fig-estimate
+#| fig-cap: "Predicted pitch percept (population level) for −10 Hz and +10 Hz perturbations at 140 ms. Error bars: 95% credible intervals."
+#| fig-height: 4
+
+# dummy values for the censoring variables, which brms may require in newdata
+newdata_delta_f0 <- tibble(delta_f_raw = factor(c("-10", "10"),
+                                                levels = levels(xdata_red$delta_f_raw)),
+                           y_cens = 0, y_hi = 0, censored = "interval")
+
+simple_model_d_f0 |>
+  epred_draws(newdata = newdata_delta_f0, re_formula = NA) |>
+  group_by(delta_f_raw) |>
+  summarise(pred_m    = mean(.epred),
+            pred_0025 = quantile(.epred, 0.025),
+            pred_0975 = quantile(.epred, 0.975)) |>
+  ggplot(aes(x = delta_f_raw, y = pred_m, colour = delta_f_raw)) +
+  geom_hline(yintercept = 0, colour = "grey60") +
+  geom_errorbar(aes(ymin = pred_0025, ymax = pred_0975), width = 0.1, colour = "black") +
+  geom_point(size = 4, colour = "black") +
+  geom_point(size = 3) +
+  scale_colour_viridis_d(guide = "none") +
+  scale_x_discrete(labels = paste0(c("−10", "+10"), " Hz")) +
+  coord_cartesian(ylim = c(-1, 1)) +
+  labs(x = "f0 perturbation", y = "predicted pitch percept (ST)")
+
+```
+
+```{r}
+#| label: sigma-estimates
+
+sig <- as_draws_df(simple_model_d_f0,
+                   variable = c("b_sigma_Intercept", "sd_participantID__sigma_Intercept"))
+
+```
+
+The residual SD of a typical participant is estimated at `r round(exp(median(sig$b_sigma_Intercept)), 2)` ST (95% CrI `r paste(round(exp(quantile(sig$b_sigma_Intercept, c(0.025, 0.975))), 2), collapse = "–")` ST), and the between-participant SD of log σ at `r round(mean(sig$sd_participantID__sigma_Intercept), 2)` (95% CrI `r paste(round(quantile(sig$sd_participantID__sigma_Intercept, c(0.025, 0.975)), 2), collapse = "–")`). With about four responses per participant these estimates are imprecise; the sample-size simulation therefore takes the residual-scale parameters from the full-design model.
+
+## Directional evidence {#sec-evidence}
+
+We quantify the evidence for a positive difference (higher responses to +10 Hz than to −10 Hz) as the ratio of the posterior probability of a positive difference to that of a negative difference, using `brms::hypothesis()`. For a one-sided hypothesis this is the posterior odds of the hypothesised direction; following the pre-registered terminology it is labelled an evidence ratio (it is not a Bayes factor against a point null).
+
+```{r}
+#| label: inference
+
+hyp1 <- hypothesis(simple_model_d_f0, "delta_f_raw1 > 0")
+
+evid_ratio <- hyp1$hypothesis$Evid.Ratio
+post_prob  <- hyp1$hypothesis$Post.Prob
+
+evid_label <- if (is.infinite(evid_ratio)) {
+  paste(">", format(ndraws(simple_model_d_f0), big.mark = ","))
+} else {
+  format(round(evid_ratio, 1), big.mark = ",")
+}
+
+```
+
+The posterior probability of a positive difference is `r round(post_prob, 4)`, an evidence ratio of `r evid_label` in favour of a positive difference over a negative one.
+
+## Comparison with the continuous model {#sec-sensitivity}
+
+Earlier drafts estimated this contrast with a continuous Student-t likelihood (ν = 4) and a common residual scale, treating responses as exact values. As a sensitivity check, we fit that model with the same mean-structure priors.
+
+```{r}
+#| label: fit-continuous
+#| results: hide
+
+simple_model_d_f0_cont <- brm(
+  brms::bf(response_f_rel_st ~ delta_f_raw + (delta_f_raw | participantID), nu = 4),
+  data = xdata_red, family = student(), prior = mean_priors,
+  file = file.path(model_dir, "model_simple_df0"), file_refit = "on_change",
+  seed = 123, iter = 8000, warmup = 2000,
+  control = list(adapt_delta = 0.99, max_treedepth = 10)
+)
+
+```
+
+```{r}
+#| label: tbl-sensitivity
+#| tbl-cap: "Difference between −10 Hz and +10 Hz (ST) under the discrete model (standard) and the continuous Student-t model (sensitivity check)."
+
+list(`Discrete Gaussian, σ by participant` = simple_model_d_f0,
+     `Continuous Student-t, common σ`      = simple_model_d_f0_cont) |>
+  map_dfr(\(m) {
+    b <- as_draws_df(m, variable = "b_delta_f_raw1")$b_delta_f_raw1
+    tibble(Estimate = fmt_ci(b, 3),
+           `Posterior SD` = round(sd(b), 3),
+           `Evidence ratio` = {
+             er <- sum(b > 0) / sum(b < 0)
+             if (is.infinite(er)) paste(">", length(b)) else format(round(er, 1), big.mark = ",")
+           })
+  }, .id = "Model") |>
+  kable()
+
+```
+
+## One vs. two presentations {#sec-repetitions}
+
+Each stimulus was presented twice. To inform the simulation of how many presentations are needed, we refit the model to the first presentation only and compare the precision of the estimate.
+
+```{r}
+#| label: fit-first-presentation
+#| results: hide
+# NOTE: with the first presentation only, each participant contributes about
+# 2 responses, so the participant-specific residual scales are determined almost
+# entirely by their prior and the population-level scale.
+
+xdata_red_first <- if ("block" %in% names(xdata_red)) {
+  filter(xdata_red, block == "first")
+} else {
+  xdata_red |>
+    group_by(participantID, delta_t, delta_f_raw) |>
+    filter(row_number() == 1) |>
+    ungroup()
+}
+contrasts(xdata_red_first$delta_f_raw) <- c(-0.5, 0.5)
+
+simple_model_d_f0_first <- fit_discrete(
+  formula_d_f0, data = xdata_red_first, prior = mypriors,
+  file_name = "model_simple_df0_discrete_first_presentation", model_dir = model_dir,
+  threads = 1, add_loo = FALSE,
+  iter = 8000, warmup = 2000,
+  control = list(adapt_delta = 0.99, max_treedepth = 10)
+)
+
+```
+
+```{r}
+#| label: tbl-repetitions
+#| tbl-cap: "Estimated difference between −10 Hz and +10 Hz (ST) from both presentations vs. the first presentation only."
+
+rep_comparison <- list(`Both presentations` = simple_model_d_f0,
+                       `First presentation only` = simple_model_d_f0_first) |>
+  map_dfr(\(m) {
+    fe <- fixef(m)["delta_f_raw1", ]
+    tibble(Trials = nobs(m),
+           Estimate = fe["Estimate"],
+           `Posterior SD` = fe["Est.Error"],
+           `95% CrI` = sprintf("[%.2f, %.2f]", fe["Q2.5"], fe["Q97.5"]),
+           `CrI width` = fe["Q97.5"] - fe["Q2.5"])
+  }, .id = "Data")
+
+rep_comparison |>
+  mutate(across(c(Estimate, `Posterior SD`, `CrI width`), \(x) round(x, 3))) |>
+  kable()
+
+sd_ratio <- rep_comparison$`Posterior SD`[2] / rep_comparison$`Posterior SD`[1]
+
+```
+
+Using only the first presentation increases the posterior SD of the difference by a factor of `r round(sd_ratio, 2)` (a factor of √2 ≈ 1.41 would be expected if the two presentations were fully independent and only trial noise mattered; values closer to 1 indicate that between-participant variation dominates the uncertainty).
+
+# Session information {.unnumbered}
+
+::: {.callout-note collapse="true"}
+## R session
+
+```{r}
+#| label: session-info
+#| echo: false
+sessionInfo()
+```
+:::

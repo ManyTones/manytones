@@ -1,0 +1,782 @@
+---
+title: "Supplementary Material: Data cleaning and exclusions"
+author: Timo Roettger
+date: today
+format:
+  html:
+    embed-resources: true
+    toc: true
+    toc-depth: 3
+    number-sections: true
+    code-fold: true
+    code-summary: "Show code"
+    code-tools: true
+    fig-width: 9
+    fig-height: 5
+    fig-dpi: 150
+    df-print: kable
+execute:
+  echo: true
+  warning: false
+  message: false
+editor: visual
+---
+
+```{r}
+#| label: setup
+#| include: FALSE
+
+if (!require("pacman")) install.packages("pacman")
+pacman::p_load(tidyverse, here, scales, jsonlite, knitr, kableExtra, lme4)
+
+theme_set(theme_minimal(base_size = 11))
+
+# global seed for random draws (control-trial Δt assignment, new pseudonyms)
+set.seed(42)
+
+# Find a project folder whether here() resolves to the repository root, to
+# 06_Analysis, or not at all (Quarto renders from the folder the .qmd is in).
+find_dir <- function(...) {
+  candidates <- c(
+    here::here("06_Analysis", ...),
+    here::here(...),
+    file.path("..", ...),
+    file.path(...)
+  )
+  hit <- candidates[dir.exists(candidates)][1]
+  if (is.na(hit)) {
+    stop("Could not find '", file.path(...), "'. here() resolves to ",
+         here::here(), ". Tried:\n", paste(candidates, collapse = "\n"))
+  }
+  normalizePath(hit)
+}
+
+raw_dir     <- find_dir("data", "raw")
+derived_dir <- find_dir("data", "derived")
+
+```
+
+```{r}
+#| label: load-data
+#| include: FALSE
+
+# latest pilot from 2026/06/01
+xdata <- read.csv(file.path(raw_dir, "merged_260601.csv"),
+                  colClasses = c("response_list" = "character"))
+
+# exclusion flow, filled in at each stage
+flow <- tibble(stage = character(), rule = character(),
+               participants = integer(), trials = integer())
+log_stage <- function(df, stage, rule) {
+  flow <<- bind_rows(flow, tibble(stage = stage, rule = rule,
+                                  participants = n_distinct(df$participantID),
+                                  trials = nrow(df)))
+}
+
+```
+
+# Reading guide
+
+This document describes how the raw pilot data were cleaned before analysis. The pipeline (i) excludes participants whose reported birth year is incompatible with the age criterion (@sec-eligibility) and checks the integrity of the raw data (@sec-integrity), (ii) recodes raw variables into the units used in the analyses (@sec-recoding), (iii) excludes participants who failed attention checks (@sec-attention) or responded implausibly on control trials (@sec-control), (iv) excludes trials with implausibly large final slider jumps (@sec-moves) or outlying reaction times (@sec-rt), and (v) writes one cleaned data set for all later analyses (@sec-output). @sec-flow summarises the data loss at each stage, and @sec-consistency lists where the cleaning script, the other analysis scripts and the manuscript need to be aligned.
+
+Code is folded by default; click "Show code" to expand.
+
+# Data cleaning
+
+## Raw data {#sec-raw}
+
+```{r}
+#| label: raw-overview
+
+all_data <- nrow(xdata)
+n_raw    <- n_distinct(xdata$participantID)
+
+# sanity check: all participants have the same number of trials
+stopifnot(all(table(xdata$participantID) == all_data / n_raw))
+
+log_stage(xdata, "Raw data", "all completed sessions")
+
+```
+
+The raw data contain `r all_data` trials from `r n_raw` participants (`r all_data / n_raw` main-task trials each: 112 perturbed and 14 flat control trials; catch trials are stored separately).
+
+## Eligibility {#sec-eligibility}
+
+Participants had to be aged 18 to 40. Because only the birth year was collected, a participant's age at testing is known only to within one year. We exclude participants whose reported birth year makes them younger than 18 or older than 40 under either possibility.
+
+```{r}
+#| label: eligibility
+
+# Note: removing a participant changes the random Δt assignment of
+# control trials for later participants (one shared random stream), and the
+# pseudonyms of new participants if no mapping file exists yet.
+
+# Only the birth year is known, so age at testing is either
+# (study_year - birthyear) or one year less. A participant is excluded only if
+# both values fall outside the range.
+study_year <- 2026
+age_min    <- 18
+age_max    <- 40
+
+birthyear_check <- xdata |>
+  distinct(participantID, birthyear) |>
+  mutate(age_upper = study_year - birthyear,      # birthday already passed
+         age_lower = study_year - birthyear - 1,  # birthday still to come
+         ineligible = !is.na(birthyear) &
+                      (age_upper < age_min | age_lower > age_max))
+
+xdata <- xdata |>
+  filter(!participantID %in% birthyear_check$participantID[birthyear_check$ineligible])
+
+log_stage(xdata, "Eligibility",
+          paste0("birth year compatible with age ", age_min, "–", age_max))
+
+```
+
+```{r}
+#| label: tbl-eligibility
+#| tbl-cap: "Participants excluded because their reported birth year is incompatible with the age criterion."
+
+birthyear_check |>
+  filter(ineligible) |>
+  transmute(participant = paste0(substr(participantID, 1, 8), "…"),
+            `birth year` = birthyear,
+            `age at testing` = paste0(age_lower, "–", age_upper)) |>
+  kable()
+
+```
+
+`r sum(birthyear_check$ineligible)` participant(s) are excluded. `r sum(is.na(birthyear_check$birthyear))` participant(s) did not report a birth year and are kept.
+
+## Data-integrity checks {#sec-integrity}
+
+```{r}
+#| label: integrity
+
+moves_list <- str_split(xdata$response_list, ",")
+last_move  <- map_dbl(moves_list, \(m) as.numeric(m[length(m)]))
+
+xdata <- xdata |>
+  mutate(last_slider_position = last_move,
+         rating_mismatch = final_rating != last_slider_position)
+
+mismatch <- xdata |> filter(rating_mismatch)
+
+trials_per_block <- xdata |>
+  mutate(block = ifelse(!is.na(tone_trials.thisN), "first", "second")) |>
+  count(participantID, block) |>
+  distinct(block, n)
+
+```
+
+```{r}
+#| label: tbl-integrity
+#| tbl-cap: "Data-integrity checks on the raw data."
+
+tibble(
+  Check = c("Moves recorded = length of the move list",
+            "Final rating = last slider position",
+            "Trials per block (first / second presentation)",
+            "Control trials per participant"),
+  Result = c(
+    ifelse(all(lengths(moves_list) == xdata$final_moves), "yes, all trials",
+           paste(sum(lengths(moves_list) != xdata$final_moves), "trials differ")),
+    ifelse(nrow(mismatch) == 0, "yes, all trials",
+           paste0(nrow(mismatch), " trials differ (", n_distinct(mismatch$participantID),
+                  " participants)")),
+    paste(trials_per_block$n, collapse = " / "),
+    paste(unique(table(xdata$participantID[xdata$delta_t == 0])), collapse = ", ")
+  )
+) |>
+  kable()
+
+```
+
+::: callout-warning
+## Final rating does not match the slider
+
+In `r nrow(mismatch)` trials the recorded response (`final_rating`) differs from the last slider position in the move list; `r sum(mismatch$final_rating == 11)` of them are recorded as the midpoint (position 11 = 150 Hz, i.e. "no change"). Most come from a few participants (@tbl-mismatch). `process_csv_v3.py` replaces a missing `final_rating` with 11, which is the most likely source: these trials would enter the analysis as "no change" although the participant moved the slider. We therefore use the last slider position as the response in these trials.
+:::
+
+```{r}
+#| label: tbl-mismatch
+#| tbl-cap: "Trials in which the recorded final rating differs from the last slider position, per participant."
+
+mismatch |>
+  count(participantID, name = "trials") |>
+  mutate(participant = paste0(substr(participantID, 1, 8), "…")) |>
+  select(participant, trials) |>
+  arrange(desc(trials)) |>
+  kable()
+
+```
+
+```{r}
+#| label: apply-mismatch-rule
+# take the last slider position as the response and recompute the variables
+# PsychoPy derived from it (only for the mismatching trials)
+xdata <- xdata |>
+  mutate(
+    final_rating = ifelse(rating_mismatch, last_slider_position, final_rating),
+    response_f   = 100 + (final_rating - 1) * 5,
+    response_dir = ifelse(rating_mismatch,
+                          case_when(final_rating > 11 ~ "h",
+                                    final_rating < 11 ~ "l",
+                                    TRUE ~ "m"),
+                          response_dir),
+    is_correct   = ifelse(rating_mismatch,
+                          case_when(stimuli_direction == "p" ~ response_dir == "h",
+                                    stimuli_direction == "n" ~ response_dir == "l",
+                                    TRUE ~ response_dir == "m"),
+                          is_correct)
+  )
+
+```
+
+## Recoding raw variables {#sec-recoding}
+
+Before any exclusion, raw variables are recoded into the units used throughout the analysis: semitones relative to a 150 Hz reference, signed pitch shifts, and a few convenience columns.
+
+```{r}
+#| label: data-wrangling
+
+xdata <- xdata |>
+  mutate(
+    # signed pitch shift: `stimuli_direction` codes upward ("p") or downward shifts
+    delta_f_raw = ifelse(stimuli_direction == "p", delta_f, delta_f * -1),
+    # signed pitch shift in semitones (reference 150 Hz)
+    delta_f_raw_st = 12 * log2((150 + delta_f_raw) / 150),
+    # response relative to the 150 Hz reference, in Hz and semitones
+    response_f_rel = response_f - 150,
+    response_f_rel_st = 12 * log2((150 + response_f_rel) / 150),
+    # proportion of the shift recovered, in Hz and  in semitones;
+    # the semitone version is the one used in the other scripts
+    recovered_f0    = ifelse(delta_f_raw == 0, NA_real_, response_f_rel / delta_f_raw),
+    recovered_f0_st = ifelse(delta_f_raw == 0, NA_real_, response_f_rel_st / delta_f_raw_st),
+    # direction judgement correct (0/1)
+    correct = as.numeric(is_correct),
+    participantID = as.character(participantID),
+    # block contains one presentation of every stimulus, so `block` identifies
+    # the first vs. second presentation (needed for reliability analyses and
+    # for the exploratory analyses of response time and slider moves).
+    block  = ifelse(!is.na(tone_trials.thisN), "first", "second"),
+    trials = ifelse(block == "first", tone_trials.thisN,
+                    cv_trials.thisN + (max(tone_trials.thisN, na.rm = TRUE) + 1))
+  )
+
+
+```
+
+### Control trials and slope duration
+
+Each participant completed 14 flat control trials, which have no slope duration. For the models, these trials are spread evenly over the seven Δt levels (two per level, in random order per participant).
+
+```{r}
+#| label: control-delta-t
+
+# sanity check: exactly 14 controls per participant
+stopifnot(all(table(xdata$participantID[xdata$delta_t == 0]) == 14))
+
+xdata <- xdata |>
+  group_by(participantID) |>
+  mutate(
+    # shuffled pool per participant: each Δt level twice, in random order
+    shuffled_pool = list(sample(rep(seq(20, 140, 20), each = 2))),
+    # number this participant's control trials 1-14 in data order
+    control_index = ifelse(delta_t == 0, cumsum(delta_t == 0), NA)
+  ) |>
+  rowwise() |>
+  mutate(delta_t = ifelse(!is.na(control_index),
+                          shuffled_pool[[control_index]],
+                          delta_t)) |>
+  ungroup() |>
+  select(-shuffled_pool, -control_index)
+
+```
+
+### Pseudonymisation
+
+Participant IDs are replaced with short random codes so that plots remain readable.
+
+```{r}
+#| label: pseudonymise
+#| 
+mapping_file <- file.path(derived_dir, "participant_mapping.csv")
+
+mapping <- if (file.exists(mapping_file)) {
+  m <- read.csv(mapping_file, stringsAsFactors = FALSE)
+  names(m)[1:2] <- c("original_id", "pseudonym")   # also reads the old format
+  m[, 1:2]
+} else {
+  tibble(original_id = character(), pseudonym = character())
+}
+
+new_ids <- setdiff(unique(xdata$participantID), mapping$original_id)
+if (length(new_ids) > 0) {
+  repeat {
+    codes <- replicate(length(new_ids),
+                       paste(sample(c(0:9, letters), 4, replace = TRUE), collapse = ""))
+    if (!anyDuplicated(c(mapping$pseudonym, codes))) break
+  }
+  mapping <- bind_rows(mapping, tibble(original_id = new_ids, pseudonym = codes))
+  write.csv(mapping, mapping_file, row.names = FALSE)
+}
+
+lookup_table <- setNames(mapping$pseudonym, mapping$original_id)
+xdata$participantID <- unname(lookup_table[xdata$participantID])
+stopifnot(!anyNA(xdata$participantID))
+
+```
+
+## Attention checks {#sec-attention}
+
+There were four attention checks in which participants were asked to move the slider to a given position (three times to the left end, position 1, and once to the right end, position 21). A check counts as passed if the response is within one slider position of the target. Participants who passed fewer than three of the four checks are excluded.
+
+```{r}
+#| label: catch-trials
+# >>> FIX: the original accepted positions c(0, 1) for target 1 (position 0 does
+# not exist; position 2 is within the tolerance) and c(20, 21) for target 21.
+# The rule is now |response - target| <= 1 for all checks, which is the rule
+# used in process_csv_v3.py. Missing responses (no slider response recorded)
+# count as failed, as they did implicitly before. In the pilot, both rules
+# exclude the same participants.
+
+catch_targets <- c(catch_tone_loop_res = 1, catch_tone_end_res = 21,
+                   catch_cv_loop_res = 1,   catch_cv_end_res = 1)
+
+xdata_catch <- xdata |>
+  distinct(participantID, catch_tone_loop_res, catch_tone_end_res,
+           catch_cv_loop_res, catch_cv_end_res) |>
+  mutate(
+    catch1 = as.numeric(!is.na(catch_tone_loop_res) & abs(catch_tone_loop_res - 1)  <= 1),
+    catch2 = as.numeric(!is.na(catch_tone_end_res)  & abs(catch_tone_end_res - 21)  <= 1),
+    catch3 = as.numeric(!is.na(catch_cv_loop_res)   & abs(catch_cv_loop_res - 1)    <= 1),
+    catch4 = as.numeric(!is.na(catch_cv_end_res)    & abs(catch_cv_end_res - 1)     <= 1),
+    catch_missing = rowSums(is.na(pick(all_of(names(catch_targets))))),
+    catch_amount  = catch1 + catch2 + catch3 + catch4
+  )
+
+stopifnot(nrow(xdata_catch) == n_distinct(xdata$participantID))
+
+n_failed <- sum(xdata_catch$catch_amount < 3)
+
+xdata <- left_join(xdata,
+                   select(xdata_catch, participantID, catch1:catch4, catch_amount),
+                   by = "participantID")
+
+```
+
+```{r}
+#| label: tbl-catch
+#| tbl-cap: "Number of participants by number of attention checks passed."
+
+xdata_catch |>
+  count(catch_amount, name = "participants") |>
+  rename(`checks passed (of 4)` = catch_amount) |>
+  kable()
+
+```
+
+`r n_failed` participants (`r percent(n_failed / nrow(xdata_catch), accuracy = 0.1)`) passed fewer than three of the four checks and are excluded. `r sum(xdata_catch$catch_missing > 0 & xdata_catch$catch_amount < 3)` of them had at least one check without a recorded response.
+
+```{r}
+#| label: exclude-catch-trials
+
+xdata_after_attention_check <- xdata |> filter(catch_amount > 2)
+passed_attention_checks <- nrow(xdata_after_attention_check)
+
+log_stage(xdata_after_attention_check, "Attention checks",
+          "≥ 3 of 4 checks within ±1 slider position")
+
+```
+
+## Control trials {#sec-control}
+
+Each participant heard 14 flat tones, for which the correct response is 0 Hz. These trials show overall response bias and noise, and identify participants with implausible responses on the easiest possible trials.
+
+```{r}
+#| label: fig-control
+#| fig-cap: "Distribution of responses to flat control trials (participants who passed the attention checks)."
+
+controls <- xdata_after_attention_check |> filter(delta_f_raw == 0)
+
+ggplot(controls, aes(x = response_f_rel)) +
+  geom_histogram(aes(y = after_stat(count) / sum(after_stat(count))),
+                 binwidth = 5, fill = "grey", colour = "black") +
+  stat_bin(binwidth = 5, geom = "text",
+           aes(y = after_stat(count) / sum(after_stat(count)),
+               label = percent(after_stat(count) / sum(after_stat(count)), accuracy = 1)),
+           vjust = -0.5, size = 3.5) +
+  scale_x_continuous(breaks = seq(-50, 50, 5)) +
+  labs(x = "response to control trials (Hz re 150 Hz)", y = "proportion")
+
+```
+
+Most responses to control trials are correct, followed by the adjacent slider positions (±5 Hz), with a slight bias towards higher values. Some listeners may hear a flat tone as slightly rising or falling, but should still respond consistently with roughly symmetric noise. Participants who do not show this pattern may have been inattentive.
+
+```{r}
+#| label: fig-control-participants
+#| fig-cap: "Distribution of responses to flat control trials per participant."
+#| fig-height: 8
+# >>> FIX: the original drew the same histogram layer twice
+
+ggplot(controls, aes(x = response_f_rel)) +
+  geom_histogram(aes(y = after_stat(count) / sum(after_stat(count))),
+                 binwidth = 5, fill = "white", colour = "black") +
+  scale_x_continuous(breaks = seq(-50, 50, 50)) +
+  facet_wrap(~ participantID) +
+  labs(x = "response to control trials (Hz re 150 Hz)", y = "proportion")
+
+```
+
+Most distributions are roughly unimodal; some participants are noisier than others. We summarise bias and noise per participant:
+
+```{r}
+#| label: tbl-control
+#| tbl-cap: "Response bias (mean) and noise (SD) on control trials, in Hz, for the ten noisiest participants."
+
+control_trials_distributions <- controls |>
+  group_by(participantID) |>
+  summarise(control_response_bias  = mean(response_f_rel),
+            control_response_noise = sd(response_f_rel))
+
+control_trials_distributions |>
+  arrange(desc(control_response_noise)) |>
+  head(10) |>
+  mutate(across(where(is.numeric), \(x) round(x, 1))) |>
+  kable(col.names = c("participant", "bias (Hz)", "noise (SD, Hz)"))
+
+```
+
+Biases vary between participants but are generally small; noise varies more. A strict criterion on bias would be too strict. Instead, a response more than 20 Hz from the target (more than four slider positions) is considered extreme, and participants with extreme responses on more than 4 of their 14 control trials (\> 30%) are excluded.
+
+```{r}
+#| label: flag-control-trials
+
+extreme_control_response <- 20   # Hz
+exclusion_threshold      <- 4    # trials (of 14)
+
+extreme_controls <- controls |>
+  group_by(participantID) |>
+  summarise(n_extreme = sum(abs(response_f_rel) > extreme_control_response, na.rm = TRUE),
+            .groups = "drop") |>
+  mutate(exclude_too_many_extreme_controls =
+           if_else(n_extreme > exclusion_threshold, "exclude", "keep"))
+
+xdata_after_attention_check <- left_join(xdata_after_attention_check, extreme_controls,
+                                         by = "participantID")
+
+xdata_after_controls_check <- xdata_after_attention_check |>
+  filter(exclude_too_many_extreme_controls != "exclude")
+
+control_trials_approved <- nrow(xdata_after_controls_check)
+
+log_stage(xdata_after_controls_check, "Control trials",
+          "≤ 4 of 14 control responses beyond ±20 Hz")
+
+```
+
+`r sum(extreme_controls$exclude_too_many_extreme_controls == "exclude")` participants gave extreme responses on more than 4 control trials.
+
+## Slider moves {#sec-moves}
+
+Participants could move the slider as often as they wished; every position was recorded in `response_list`. We reconstruct the sequence of moves per trial to check for large, erratic jumps, especially right before the response was submitted.
+
+```{r}
+#| label: move-sequences
+# The move-sequence reconstruction uses list columns instead of up to 47 wide
+# columns. Unlike the original script, one-move trials are checked too (jump
+# from the start position), following the manuscript.
+
+xdata_moves <- xdata_after_controls_check |>
+  mutate(
+    moves = map(str_split(response_list, ","), as.numeric),
+    # distance of the final move (in slider positions); for one-move trials,
+    # the jump from the start position (11 = 150 Hz)
+    final_distance = map_dbl(moves, \(m) {
+      if (length(m) > 1) m[length(m)] - m[length(m) - 1] else m[1] - 11
+    })
+  )
+
+# all move-to-move distances, for plotting
+move_distances <- xdata_moves |>
+  transmute(dist = map(moves, diff)) |>
+  unnest(dist)
+
+```
+
+```{r}
+#| label: fig-move-distances
+#| fig-cap: "Distance (in slider positions) between subsequent moves, all trials."
+#| fig-height: 4
+
+ggplot(move_distances, aes(x = dist)) +
+  geom_histogram(binwidth = 1, fill = "grey", colour = "black") +
+  labs(x = "slider distance between subsequent moves (positions)", y = "count")
+
+```
+
+Most moves go one step up or down, giving a symmetric distribution around zero. Large jumps can be expected at the start of a trial, but not right before submitting.
+
+```{r}
+#| label: fig-final-move
+#| fig-cap: "Distance of the final move before submitting (trials with more than one move)."
+#| fig-height: 4
+
+xdata_moves |>
+  filter(final_moves > 1) |>
+  ggplot(aes(x = final_distance)) +
+  geom_histogram(binwidth = 1, fill = "grey", colour = "black") +
+  geom_vline(xintercept = c(-8.5, 8.5), lty = "dashed") +
+  labs(x = "slider distance between the pre-final and final move (positions)", y = "count")
+
+```
+
+Some final moves are large, up to 10 positions and more. A participant might explore the scale and then jump back to an earlier position, but a jump of 8 positions corresponds to 40 Hz, the distance from a flat tone to the most extreme perturbation. Trials with a final jump of more than 8 positions (40 Hz) are excluded. In trials with a single move, the jump from the start position (150 Hz) counts as the final jump.
+
+```{r}
+#| label: exclude-too-large-final
+
+xdata_after_final_moves <- xdata_moves |>
+  filter(abs(final_distance) <= 8)
+
+xdata_with_legit_final_moves <- nrow(xdata_after_final_moves)
+excluded_large_final_moves <- (control_trials_approved - xdata_with_legit_final_moves) /
+  control_trials_approved
+
+log_stage(xdata_after_final_moves, "Final slider jump",
+          "final jump ≤ 8 positions (40 Hz), incl. jump from the start position")
+
+```
+
+This removes `r percent(excluded_large_final_moves, accuracy = 0.1)` of trials.
+
+## Reaction time and number of moves {#sec-rt}
+
+```{r}
+#| label: fig-moves
+#| fig-cap: "Number of slider moves before submitting the response."
+#| fig-height: 4
+
+ggplot(xdata_after_final_moves, aes(x = final_moves)) +
+  geom_histogram(binwidth = 1, colour = "black", fill = "white") +
+  labs(x = "number of moves before submitting", y = "count")
+
+```
+
+Most trials have one or two moves, with a long right tail. The number of moves decreases over the course of the experiment:
+
+```{r}
+#| label: fig-moves-trial
+#| fig-cap: "Mean number of moves per trial position across the experiment (both blocks)."
+#| fig-height: 4
+
+xdata_after_final_moves |>
+  group_by(trials) |>
+  summarise(mean_move = mean(final_moves, na.rm = TRUE)) |>
+  ggplot(aes(x = trials, y = mean_move)) +
+  geom_point(pch = 21, size = 2, colour = "white", fill = alpha("black", 0.5)) +
+  geom_smooth(method = "lm", se = FALSE) +
+  labs(x = "trial number", y = "mean number of moves")
+
+```
+
+Reaction times decrease accordingly, which the reaction-time trimming takes into account.
+
+```{r}
+#| label: fig-rt-trial
+#| fig-cap: "Mean reaction time per trial position across the experiment, before trimming."
+#| fig-height: 4
+
+rt_plot <- function(df) {
+  df |>
+    group_by(trials) |>
+    summarise(mean_rt = mean(response_time, na.rm = TRUE)) |>
+    ggplot(aes(x = trials, y = mean_rt)) +
+    geom_point(pch = 21, size = 2, colour = "white", fill = alpha("black", 0.5)) +
+    geom_smooth(method = "lm", se = FALSE) +
+    labs(x = "trial number", y = "mean reaction time (s)")
+}
+
+rt_plot(xdata_after_final_moves)
+
+```
+
+To remove trials affected by lapses of attention or distraction, we fit a linear mixed-effects model to log reaction times, `log(RT) ~ 1 + trial + (1 + trial | participant)`, scale the residuals within each participant, and exclude trials with an absolute scaled residual above 4 (following Cummings et al. 2025).
+
+```{r}
+#| label: exclude-outliers
+# >>> FIX: the text in the original described a different rule (4 median
+# absolute deviations from the median, per participant and quarter of the
+# experiment). The code implements the rule in the manuscript; the text now
+# matches the code.
+
+xdata_before_rt_cleaning <- xdata_after_final_moves |>
+  mutate(log_rt = log(response_time))
+
+m_rt <- lmer(log_rt ~ 1 + trials + (1 + trials | participantID),
+             data = xdata_before_rt_cleaning)
+
+xdata_before_rt_cleaning <- xdata_before_rt_cleaning |>
+  mutate(fitted_log_rt = fitted(m_rt),
+         resid_log_rt  = log_rt - fitted_log_rt) |>
+  group_by(participantID) |>
+  mutate(scaled_resid = as.numeric(scale(resid_log_rt))) |>
+  ungroup() |>
+  mutate(outlier = abs(scaled_resid) > 4)
+
+xdata_after_rt_cleaning <- xdata_before_rt_cleaning |> filter(!outlier)
+
+after_rt_cleaning <- nrow(xdata_after_rt_cleaning)
+outlier_rt <- (xdata_with_legit_final_moves - after_rt_cleaning) / xdata_with_legit_final_moves
+
+log_stage(xdata_after_rt_cleaning, "Reaction time",
+          "|scaled residual of log RT| ≤ 4 (mixed model)")
+
+
+```
+
+This removes `r percent(outlier_rt, accuracy = 0.1)` of the remaining trials (`r xdata_with_legit_final_moves - after_rt_cleaning` trials).
+
+```{r}
+#| label: fig-rt-trial-clean
+#| fig-cap: "Mean reaction time per trial position after trimming."
+#| fig-height: 4
+
+rt_plot(xdata_after_rt_cleaning)
+
+```
+
+## Exclusion summary {#sec-flow}
+
+```{r}
+#| label: tbl-flow
+#| tbl-cap: "Data remaining after each cleaning stage."
+
+flow |>
+  mutate(
+    `participants removed` = lag(participants) - participants,
+    `trials removed`       = lag(trials) - trials,
+    `cumulative trial loss` = percent(1 - trials / first(trials), accuracy = 0.1)
+  ) |>
+  select(Stage = stage, Rule = rule, Participants = participants,
+         `participants removed`, Trials = trials, `trials removed`,
+         `cumulative trial loss`) |>
+  kable()
+
+exclusions <- 1 - after_rt_cleaning / all_data
+
+```
+
+Across all stages, `r percent(exclusions, accuracy = 0.1)` of trials were excluded (`r n_raw - n_distinct(xdata_after_rt_cleaning$participantID)` participants).
+
+# Output {#sec-output}
+
+## Select and save
+
+```{r}
+#| label: select-final-columns
+
+xdata_wrangled <- xdata_after_rt_cleaning |>
+  select(labID, participantID,
+         # demographics
+         birthyear, sex,
+         # origin
+         residence_country, country_of_origin,
+         # language
+         language,
+         # music background
+         instrument, instrument_training, musical_level,
+         musical_training_year, music_hour, group_singing,
+         group_singing_year, solo_vocal, solo_vocal_year,
+         met_score,
+         # response variables
+         final_rating, response_f_rel, response_f_rel_st,
+         stimuli_direction, response_dir,
+         response_f, correct,
+         recovered_f0, recovered_f0_st,
+         # trial information
+         trials, block, final_moves, response_time,
+         # predictors
+         delta_t, delta_f, delta_f_raw, delta_f_raw_st)
+
+```
+
+## Language background
+
+```{r}
+#| label: parse-language-column
+
+# one row per participant: `language` is identical across a participant's trials
+language_raw <- xdata_wrangled |> distinct(participantID, language)
+
+# Each `language` field is a JSON array with one object per reported language,
+# e.g. [{"Column 1":"English","Column 2":1,"Column 3":0,...}, {...}]. Not every
+# object has every key, and some are empty {}.
+parse_language_json <- function(json_string, pid) {
+  if (is.na(json_string) || trimws(json_string) %in% c("", "[]")) return(NULL)
+  parsed <- tryCatch(
+    jsonlite::fromJSON(json_string, flatten = TRUE),
+    error = function(e) {
+      warning(paste("Could not parse language JSON for participant", pid, ":", e$message))
+      NULL
+    }
+  )
+  if (is.null(parsed) || length(parsed) == 0) return(NULL)
+  if (!is.data.frame(parsed)) parsed <- as.data.frame(as.list(parsed), stringsAsFactors = FALSE)
+  if (nrow(parsed) == 0) return(NULL)
+  parsed$participantID <- pid
+  parsed
+}
+
+language_long <- map2_dfr(language_raw$language, language_raw$participantID,
+                          parse_language_json) |>
+  rename(any_of(c(
+    language_name            = "Column 1",
+    overall_fluency          = "Column 2",
+    age_of_acquisition_onset = "Column 3",
+    speaking                 = "Column 5",
+    reading                  = "Column 6",
+    writing                  = "Column 7",
+    listening                = "Column 8"
+  ))) |>
+  filter(!is.na(language_name))   # drop empty {} entries
+
+# one row per participant, one set of columns per reported language
+language_wide <- language_long |>
+  group_by(participantID) |>
+  mutate(language_number = row_number()) |>
+  ungroup() |>
+  pivot_wider(id_cols = participantID,
+              names_from = language_number,
+              values_from = -c(participantID, language_number),
+              names_sep = "_")
+
+xdata_with_languages_wide <- xdata_wrangled |>
+  left_join(language_wide, by = "participantID") |>
+  select(-language)
+
+```
+
+## Write
+
+```{r}
+#| label: write-data
+
+write_csv(xdata_with_languages_wide, file.path(derived_dir, "data_after_exclusion.csv"))
+
+```
+
+The cleaned data set (`data_after_exclusion.csv`) contains `r nrow(xdata_with_languages_wide)` trials from `r n_distinct(xdata_with_languages_wide$participantID)` participants.
+
+# Session information {.unnumbered}
+
+::: {.callout-note collapse="true"}
+## R session
+
+```{r}
+#| label: session-info
+#| echo: false
+sessionInfo()
+```
+:::

@@ -1,0 +1,1063 @@
+---
+title: "Supplementary Material: Model comparison, posterior predictive checks and model predictions (RQ1)"
+author: Timo Roettger
+date: today
+format:
+  html:
+    embed-resources: true
+    toc: true
+    toc-depth: 3
+    number-sections: true
+    code-fold: true
+    code-summary: "Show code"
+    code-tools: true
+    fig-width: 9
+    fig-height: 6
+    fig-dpi: 150
+    df-print: kable
+execute:
+  echo: true
+  warning: false
+  message: false
+editor: visual
+---
+
+```{r}
+#| label: setup
+#| include: FALSE
+
+if (!require("pacman")) install.packages("pacman")
+pacman::p_load(brms, tidyverse, here, patchwork, tidybayes, posterior,
+               loo, bayesplot, knitr)
+
+options(brms.backend = "cmdstanr")
+options(mc.cores = parallel::detectCores())
+
+theme_set(theme_minimal(base_size = 11))
+
+# Find a project folder whether here() resolves to the repository root, to
+# 06_Analysis, or not at all (Quarto renders from the folder the .qmd is in).
+# Stops with the list of locations tried instead of silently refitting models
+# somewhere else.
+find_dir <- function(...) {
+  candidates <- c(
+    here::here("06_Analysis", ...),
+    here::here(...),
+    file.path("..", ...),
+    file.path(...)
+  )
+  hit <- candidates[dir.exists(candidates)][1]
+  if (is.na(hit)) {
+    stop("Could not find '", file.path(...), "'. here() resolves to ",
+         here::here(), ". Tried:\n", paste(candidates, collapse = "\n"))
+  }
+  normalizePath(hit)
+}
+
+data_dir  <- find_dir("data", "derived")
+model_dir <- find_dir("models")
+
+# shared helpers (slider coding, model specification, checks, contrasts,
+# psychoacoustic benchmark)
+helper_dir <- tryCatch(find_dir("scripts", "R"), error = function(e) find_dir("R"))
+source(file.path(helper_dir, "discrete_helpers.R"))
+
+# within-chain threads (4 chains x 2 threads = 8 cores). Kept constant: the
+# Stan code differs with and without threading, so a machine-dependent value
+# could trigger refits on another computer.
+threads_per_chain <- 2
+
+# number of posterior draws used for posterior predictive checks
+# (draws x observations matrices; lower this for the full data set)
+ndraws_ppc <- 200
+
+model_colours <- c("#440154", "#31688E", "#35B779", "#E69F00")
+
+```
+
+```{r}
+#| label: load-data
+#| include: FALSE
+
+xdata   <- read_csv(file.path(data_dir, "data_after_exclusion.csv"))
+hombert <- read_csv(file.path(data_dir, "hombert.csv"))   # for priors and benchmark
+
+# keep complete responses so that posterior_predict() rows align with xdata
+xdata <- xdata |> filter(!is.na(response_f_rel_st))
+
+```
+
+# Reading guide
+
+This document accompanies the analysis of RQ1 (how recovered pitch, Prec, depends on the extent, Δf0, and duration, Δt, of the onset f0 perturbation). It reports:
+
+1.  the data, design and the measurement model for slider responses (@sec-data),
+2.  the prior specification (@sec-priors),
+3.  the four candidate models and their convergence (@sec-models),
+4.  model comparison by leave-one-out cross-validation (@sec-loo),
+5.  the participant-specific residual scales (@sec-sigma),
+6.  posterior predictive checks: whether each model can reproduce the observed data (@sec-ppc),
+7.  model predictions compared with the observed data, in semitones and as proportion of recovered pitch (Prec%) (@sec-predictions),
+8.  the directional hypothesis tests (@sec-hypotheses),
+9.  a sensitivity analysis with flat and very wide priors (@sec-prior-sensitivity), and
+10. participant-level estimates passed on to the RQ2 random-forest analysis (@sec-participants).
+
+A comparison with the continuous Student-t likelihood used in earlier drafts, for the critical contrast (−10 vs +10 Hz at 140 ms), is reported in the supplement on the pilot estimate. All responses are expressed in semitones relative to the 150 Hz baseline. Code is folded by default; click "Show code" to expand.
+
+# Data and measurement model {#sec-data}
+
+```{r}
+#| label: factor-coding
+
+# code predictors as ordered factors (for monotonic effects)
+xdata <- xdata |>
+  mutate(
+    delta_f_raw_o    = factor(delta_f_raw, levels = c(-40, -30, -20, -10, 0, 10, 20, 30, 40),
+                              ordered = TRUE),
+    delta_f_raw_st_o = factor(delta_f_raw_st,
+                              levels = levels(as.ordered(delta_f_raw_st)),
+                              ordered = TRUE),
+    delta_t_o        = factor(delta_t, levels = c(20, 40, 60, 80, 100, 120, 140),
+                              ordered = TRUE)
+  ) |>
+  # interval bounds and censoring codes of the slider positions
+  add_slider_intervals("response_f")
+
+```
+
+```{r}
+#| label: tbl-design
+#| tbl-cap: "Data entering the RQ1 models (after exclusions)."
+
+part_obs <- xdata |>
+  group_by(participantID) |>
+  summarise(midpoint = mean(response_f == 150), sd = sd(response_f_rel_st), .groups = "drop")
+
+tibble(
+  `Participants`            = n_distinct(xdata$participantID),
+  `Trials`                  = nrow(xdata),
+  `Δf0 levels (Hz)`         = paste(sort(unique(xdata$delta_f_raw)), collapse = ", "),
+  `Δt levels (ms)`          = paste(sort(unique(xdata$delta_t)), collapse = ", "),
+  `Trials per cell (range)` = xdata |> count(delta_f_raw, delta_t) |>
+                                pull(n) |> range() |> paste(collapse = "–"),
+  `Distinct slider positions used` = n_distinct(xdata$response_f),
+  `Responses at slider midpoint` = scales::percent(mean(xdata$response_f == 150), accuracy = 0.1),
+  `Responses at either slider end` = scales::percent(mean(xdata$response_f %in% c(100, 200)), accuracy = 0.1),
+  `Participants with > 90% midpoint responses` = sum(part_obs$midpoint > 0.9),
+  `Participant response SD (range, ST)` = paste(round(range(part_obs$sd), 2), collapse = "–")
+) |>
+  pivot_longer(everything(), names_to = "Item", values_to = "Value", values_transform = as.character) |>
+  kable(col.names = c("", "Value"))
+
+```
+
+**Measurement model.** Responses are positions on a slider with 21 steps of 5 Hz (100–200 Hz). We assume that each listener forms a continuous pitch percept (in ST) and that the slider records the position whose ±2.5 Hz interval contains it. The likelihood of a response is the probability that a Gaussian percept falls within that interval; responses at the two end positions are open-ended (left- or right-censored). This is implemented as an interval- and bound-censored Gaussian (`y | cens(censored, y2)` in brms), which is exactly the likelihood of a Gaussian rounded to the nearest slider position.
+
+**Residual scale.** Participants differ strongly in how consistently they use the slider: some leave it at the midpoint on almost every trial, others spread their responses widely (@tbl-design). The residual scale therefore varies by participant, log σ \~ 1 + (1 \| participant). With a continuous likelihood, such a model cannot be estimated: for participants with (almost) only midpoint responses, the density of the data grows without bound as σ approaches zero. The discrete likelihood is a probability and stays bounded, so participant-specific residual scales are estimable. Further details are given in the comments of `discrete_helpers.R`.
+
+# Priors {#sec-priors}
+
+All models use regularising, weakly informative priors. The scales for the mean structure are derived below; the priors for the residual scale follow from the geometry of the slider (@sec-prior-sigma). The resulting prior specification of each model is listed in @sec-prior-tables.
+
+## Linear priors
+
+Rossi (1971, 1978) proposed that the perceived pitch of an f0 glide spanning a vowel corresponds to the frequency about two thirds through its duration, i.e. to about one third of the excursion. This rule concerns the overall pitch of full-vowel glides rather than the onset of a glide followed by a steady state: for onset matches, d'Alessandro et al.'s (1998) weighted time-average model predicts recovery between about 0.1 and 0.7 of the perturbation across our design (see the descriptive supplement and @sec-prop). We therefore use one third only as an order-of-magnitude scale for weakly informative priors. For Δf = 1 Hz, one third corresponds to 0.33 Hz and \~0.04 ST (reference 150 Hz), which we use as the width of the priors for both the population-level effect and the by-participant slopes of Δf0. If Δf0 is transformed to semitones, a change of 1 ST corresponds to 0.33 ST. Because of the heavy tails of the Cauchy distribution, these priors comfortably cover the full range predicted by the model; @sec-prior-sensitivity shows that the conclusions do not depend on them.
+
+```{r}
+#| label: linear-prior-delta-f
+
+# reference level
+pitch_reference <- 150
+
+# order-of-magnitude scale: one third of 1 Hz
+pitch_r_ceiling <- 1 * 1/3
+
+# st difference (~0.038)
+prior_linear_delta_f <- 12 * log2((pitch_reference - pitch_r_ceiling) / pitch_reference)
+
+prior_linear_delta_f_st <- 1/3
+
+```
+
+For Δt, there are no theoretical predictions for the effect magnitude. Hombert's data suggest an increase of pitch recovery with slope duration. A linear interpolation of his most extreme perturbation (70 Hz) gives a \~0.017 ST increase per ms, which we use as the prior width for both the population-level effect and the by-participant slopes of Δt.
+
+```{r}
+#| label: linear-prior-delta-t
+
+hombert_sub <- hombert |> filter(target == 70)
+
+lm_hombert <- lm(val_st ~ slope_dur, hombert_sub)
+prior_linear_delta_t <- coef(lm_hombert)[["slope_dur"]]
+
+```
+
+## Monotonic priors (`mo()`)
+
+`mo()` coefficients describe the total change from the lowest to the highest level of an ordered factor divided by the number of levels − 1, i.e. the average effect of one step. When another predictor is present, the coefficient refers to the lowest level of that other predictor, which we take into account below.
+
+For Δf0, one step corresponds on average to 10 Hz. Assuming a constant effect across Δt, we multiply the linear Hz prior by 10 (\~0.39 ST). Because both Hombert's data and our pilots suggest a diminished effect at the reference level of 20 ms, we halve this value (\~0.19 ST). For semitone-transformed Δf0, the largest step (−40 to −30 Hz) is \~1.5 ST; one third of this is 0.5 ST, and halving gives 0.25 ST.
+
+```{r}
+#| label: mo-prior-delta-f
+
+mo_projection_delta_f <- prior_linear_delta_f * 10   # 1 Hz prior -> one mo() step
+prior_mo_delta_f      <- mo_projection_delta_f / 2   # halved: Δt = 20 ms reference
+prior_mo_delta_f_st   <- 0.25
+
+```
+
+For Δt, one step corresponds to 20 ms. Assuming a constant effect across Δf0, we multiply the linear per-ms prior by 20 (\~0.34 ST).
+
+```{r}
+#| label: mo-prior-delta-t
+
+prior_mo_delta_t <- prior_linear_delta_t * 20
+
+```
+
+## Residual scale {#sec-prior-sigma}
+
+The residual scale is modelled on the log scale, with σ in ST:
+
+- **Intercept of log σ: Normal(0, 1).** The typical participant's residual SD has a prior median of 1 ST and a 95% prior range of 0.14–7.1 ST. Both ends follow from the slider: one step at the midpoint is 0.57 ST, and a listener whose percept varies by less than a quarter of a step lands on the same position on virtually every trial; a residual SD of about 7 ST, the extent of the slider below the baseline, would spread responses over the entire slider irrespective of the stimulus.
+- **Between-participant SD of log σ: Half-normal(0, 1).** Participants two SDs apart differ in their residual SD by a factor of exp(4 × SD): about 15 at the prior median (0.67), and up to about 2,500 at the 95% bound (1.96), more than the slider can express.
+
+The pilot data (participant response SDs `r paste(round(range(part_obs$sd), 2), collapse = "–")` ST, a factor of `r round(max(part_obs$sd) / min(part_obs$sd), 1)` between the most and least variable participant) lie well within these ranges; they were used as a check, not as the source of the priors.
+
+```{r}
+#| label: tbl-prior-scales
+#| tbl-cap: "Prior scales derived above. Mean structure: Cauchy scales in semitones; residual scale: on log σ."
+
+tibble(
+  Parameter = c("Linear Δf0 (per ST)", "Linear Δt (per ms)",
+                "Monotonic Δf0 (per step, ST-transformed)", "Monotonic Δt (per 20 ms step)",
+                "Intercept of log σ", "Between-participant SD of log σ"),
+  Prior = c(paste0("Cauchy(0, ", signif(prior_linear_delta_f_st, 2), ")"),
+            paste0("Cauchy(0, ", signif(prior_linear_delta_t, 2), ")"),
+            paste0("Cauchy(0, ", signif(prior_mo_delta_f_st, 2), ")"),
+            paste0("Cauchy(0, ", signif(prior_mo_delta_t, 2), ")"),
+            "Normal(0, 1)", "Half-normal(0, 1)")
+) |>
+  kable()
+
+```
+
+# Models {#sec-models}
+
+The four candidate models differ only in the mean structure: whether Δf0 and Δt enter as monotonic (`mo()`) or linear predictors. All use the discrete likelihood and the participant-specific residual scale described in @sec-data.
+
+```{r}
+#| label: model-definitions
+
+# right-hand sides of the mean structures
+mean_rhs <- c(
+  # M1: monotonic Δf0 x monotonic Δt (pre-registered starting model)
+  M1 = "mo(delta_f_raw_st_o) * mo(delta_t_o) + (mo(delta_f_raw_st_o) * mo(delta_t_o) | participantID)",
+  # M2: monotonic Δf0 x linear Δt
+  M2 = "delta_t * mo(delta_f_raw_st_o) + (delta_t * mo(delta_f_raw_st_o) | participantID)",
+  # M3: linear Δf0 x monotonic Δt
+  M3 = "mo(delta_t_o) * delta_f_raw_st + (mo(delta_t_o) * delta_f_raw_st | participantID)",
+  # M4: linear Δf0 x linear Δt
+  M4 = "delta_t * delta_f_raw_st + (delta_t * delta_f_raw_st | participantID)"
+)
+# for the full data set, add the same terms by language to each mean structure,
+# e.g. + (mo(delta_f_raw_st_o) * mo(delta_t_o) | language)
+
+# formula: censored response, mean structure, log(sigma) ~ 1 + (1 | participantID)
+mean_formulas <- map(mean_rhs, discrete_formula)
+
+# priors of the mean structure ----------------------------------------------
+priors_common <- c(
+  # intercept: wide, but only values possible within the slider range (100-200 Hz)
+  prior(cauchy(0, 2), class = "Intercept", lb = -7.01955, ub = 4.98045),
+  prior(lkj(1), class = "cor")
+)
+
+mean_priors <- list(
+  M1 = c(priors_common,
+    prior(cauchy(0, 0.25), class = "b", coef = "modelta_f_raw_st_o"),
+    prior(cauchy(0, 0.34), class = "b", coef = "modelta_t_o"),
+    prior(cauchy(0, 0.25), class = "b", coef = "modelta_f_raw_st_o:modelta_t_o"),
+    prior(cauchy(0, 0.25), class = "sd", group = "participantID", coef = "modelta_f_raw_st_o"),
+    prior(cauchy(0, 0.34), class = "sd", group = "participantID", coef = "modelta_t_o"),
+    prior(cauchy(0, 0.25), class = "sd", group = "participantID", coef = "modelta_f_raw_st_o:modelta_t_o")),
+  M2 = c(priors_common,
+    prior(cauchy(0, 0.22), class = "b", coef = "modelta_f_raw_st_o"),
+    prior(cauchy(0, 0.017), class = "b", coef = "delta_t"),
+    prior(cauchy(0, 0.22), class = "b", coef = "modelta_f_raw_st_o:delta_t"),
+    prior(cauchy(0, 0.22), class = "sd", group = "participantID", coef = "modelta_f_raw_st_o"),
+    prior(cauchy(0, 0.017), class = "sd", group = "participantID", coef = "delta_t"),
+    prior(cauchy(0, 0.22), class = "sd", group = "participantID", coef = "modelta_f_raw_st_o:delta_t")),
+  M3 = c(priors_common,
+    prior(cauchy(0, 0.038), class = "b", coef = "delta_f_raw_st"),
+    prior(cauchy(0, 0.34), class = "b", coef = "modelta_t_o"),
+    prior(cauchy(0, 0.34), class = "b", coef = "modelta_t_o:delta_f_raw_st"),
+    prior(cauchy(0, 0.038), class = "sd", group = "participantID", coef = "delta_f_raw_st"),
+    prior(cauchy(0, 0.34), class = "sd", group = "participantID", coef = "modelta_t_o"),
+    prior(cauchy(0, 0.34), class = "sd", group = "participantID", coef = "modelta_t_o:delta_f_raw_st")),
+  M4 = c(priors_common,
+    prior(cauchy(0, 0.038), class = "b", coef = "delta_f_raw_st"),
+    prior(cauchy(0, 0.017), class = "b", coef = "delta_t"),
+    prior(cauchy(0, 0.017), class = "b", coef = "delta_t:delta_f_raw_st"),
+    prior(cauchy(0, 0.038), class = "sd", group = "participantID", coef = "delta_f_raw_st"),
+    prior(cauchy(0, 0.038), class = "sd", group = "participantID", coef = "delta_t"),
+    prior(cauchy(0, 0.038), class = "sd", group = "participantID", coef = "delta_t:delta_f_raw_st"))
+)
+
+# full priors: mean structure + log(sigma) (discrete_helpers.R)
+model_priors <- map(mean_priors, discrete_priors)
+
+```
+
+```{r}
+#| label: fit-models
+#| results: hide
+# NOTE: if many observations have Pareto k > 0.7 (participant-specific sigma
+# can make single responses influential), use
+# add_criterion(fit, "loo", moment_match = TRUE, overwrite = TRUE);
+# save_pars(all = TRUE) is set for this.
+
+# Fits are cached in model_dir (refitted only if data, formula or priors
+# change); wall-clock time is stored next to each fit. LOO is stored inside
+# the model files after the first run. See fit_discrete() in discrete_helpers.R.
+models <- imap(mean_formulas, \(f, m)
+  fit_discrete(f, data = xdata, prior = model_priors[[m]],
+               file_name = paste0("Q1_", m, "_discrete"), model_dir = model_dir,
+               threads = threads_per_chain))
+
+model_info <- tibble(
+  model      = c("M1", "M2", "M3", "M4"),
+  label      = c("M1: mo(Δf0) × mo(Δt)", "M2: mo(Δf0) × linear Δt",
+                 "M3: linear Δf0 × mo(Δt)", "M4: linear Δf0 × linear Δt"),
+  # number of non-linear (monotonic) terms; used for the parsimony rule
+  complexity = c(2, 1, 1, 0)
+)
+model_labels <- setNames(model_info$label, model_info$model)
+
+```
+
+```{r}
+#| label: tbl-models
+#| tbl-cap: "Candidate models. All models use the discrete (interval- and bound-censored) Gaussian likelihood, log σ ~ 1 + (1 | participant), and by-participant random intercepts and slopes as specified."
+
+model_info |>
+  mutate(`Mean structure` = mean_rhs[model]) |>
+  select(Model = label, `Mean structure`) |>
+  kable()
+
+```
+
+## Convergence
+
+```{r}
+#| label: tbl-convergence
+#| tbl-cap: "Sampling diagnostics and fitting time (4 chains, 2000 post-warmup draws each). R̂ should be < 1.01, bulk and tail ESS > 400, there should be no divergent transitions, and E-BFMI should be > 0.3. Wall-clock time includes compilation."
+
+imap_dfr(models, \(fit, m) conv_diag(fit) |>
+           mutate(`wall-clock (min)` = read_fit_time(paste0("Q1_", m, "_discrete"), model_dir)),
+         .id = "model") |>
+  mutate(Model = model_labels[model],
+         `max R̂` = round(`max R̂`, 3),
+         `min E-BFMI` = round(`min E-BFMI`, 2),
+         across(c(`min bulk ESS`, `min tail ESS`, `mean steps per iteration`), round),
+         across(c(`warmup (min)`, `sampling (min)`, `wall-clock (min)`), \(x) round(x, 1))) |>
+  select(Model, everything(), -model) |>
+  kable()
+
+```
+
+Trace plots of the population-level parameters (including the intercept of log σ) and the between-participant SD of log σ:
+
+```{r}
+#| label: trace-vars
+
+trace_vars <- function(fit) {
+  v <- variables(fit)
+  v[grepl("^b_|^bsp_|^sd_participantID__sigma", v)]
+}
+
+```
+
+::: panel-tabset
+### M1
+
+```{r}
+#| label: fig-trace-m1
+#| fig-cap: "Trace plots, M1."
+#| fig-height: 5
+mcmc_plot(models$M1, type = "trace", variable = trace_vars(models$M1))
+```
+
+### M2
+
+```{r}
+#| label: fig-trace-m2
+#| fig-cap: "Trace plots, M2."
+#| fig-height: 5
+mcmc_plot(models$M2, type = "trace", variable = trace_vars(models$M2))
+```
+
+### M3
+
+```{r}
+#| label: fig-trace-m3
+#| fig-cap: "Trace plots, M3."
+#| fig-height: 5
+mcmc_plot(models$M3, type = "trace", variable = trace_vars(models$M3))
+```
+
+### M4
+
+```{r}
+#| label: fig-trace-m4
+#| fig-cap: "Trace plots, M4."
+#| fig-height: 5
+mcmc_plot(models$M4, type = "trace", variable = trace_vars(models$M4))
+```
+:::
+
+## Prior specification per model {#sec-prior-tables}
+
+```{r}
+#| label: prior-tables
+#| results: asis
+
+prior_table <- function(fit) {
+  ps <- as_tibble(prior_summary(fit))
+  if ("source" %in% names(ps)) ps <- filter(ps, source == "user")
+  ps |> select(any_of(c("class", "coef", "group", "dpar", "prior", "lb", "ub")))
+}
+
+for (m in names(models)) {
+  cat("\n\n**", model_labels[[m]], "**\n\n", sep = "")
+  print(kable(prior_table(models[[m]])))
+}
+
+```
+
+# Model comparison {#sec-loo}
+
+Models are compared by approximate leave-one-out cross-validation (PSIS-LOO). Because all candidate models share the same discrete likelihood, their expected log predictive densities (ELPD) are log probabilities of the observed slider positions and directly comparable. Following the pre-registered rule, a model is considered to fit credibly better than another if the difference in ELPD exceeds 3 standard errors (decisively better: 5 SE; differences in LOOIC = −2 × ELPD give identical ratios). If the best model does not outperform a simpler model by this margin, the simpler model is retained.
+
+```{r}
+#| label: loo-compare
+
+loos <- map(models, \(m) m$criteria$loo)
+comp <- loo_compare(loos)
+
+# newer versions of loo already return a `model` column; older ones store the
+# model names only as row names
+comp_df <- as.data.frame(comp)
+if (!"model" %in% names(comp_df)) comp_df <- tibble::rownames_to_column(comp_df, "model")
+
+comp_tbl <- as_tibble(comp_df) |>
+  left_join(model_info, by = "model") |>
+  mutate(
+    ratio = ifelse(se_diff > 0, abs(elpd_diff) / se_diff, NA_real_),
+    verdict = case_when(
+      elpd_diff == 0 ~ "best ELPD",
+      ratio > 5      ~ "decisively worse (> 5 SE)",
+      ratio > 3      ~ "credibly worse (> 3 SE)",
+      TRUE           ~ "inconclusive (< 3 SE)"
+    ),
+    pareto_k_bad = map_int(model, \(m) sum(loos[[m]]$diagnostics$pareto_k > 0.7))
+  )
+
+# pre-registered rule: among models not credibly worse than the best one,
+# retain the most parsimonious (fewest monotonic terms; ties broken by ELPD)
+selected_model <- comp_tbl |>
+  filter(elpd_diff == 0 | ratio <= 3) |>
+  arrange(complexity, desc(elpd_loo)) |>
+  slice(1) |>
+  pull(model)
+
+selected_fit   <- models[[selected_model]]
+selected_label <- model_labels[[selected_model]]
+
+```
+
+```{r}
+#| label: tbl-loo
+#| tbl-cap: "PSIS-LOO model comparison. ΔELPD and its SE are relative to the model with the highest ELPD. Pareto k > 0.7: number of observations with unreliable importance-sampling estimates."
+
+comp_tbl |>
+  transmute(
+    Model = label,
+    ELPD = round(elpd_loo, 1),
+    `ΔELPD` = round(elpd_diff, 1),
+    `SE(Δ)` = round(se_diff, 1),
+    `|Δ| / SE` = round(ratio, 1),
+    LOOIC = round(looic, 1),
+    Verdict = verdict,
+    `Pareto k > 0.7` = pareto_k_bad
+  ) |>
+  kable()
+
+```
+
+**Selected model:** `r selected_label`. Predictions of the selected model are highlighted below; all four models are shown for comparison.
+
+# Residual scale by participant {#sec-sigma}
+
+```{r}
+#| label: sigma-participants
+
+sd_sigma <- as_draws_df(selected_fit, variable = "sd_participantID__sigma_Intercept") |>
+  pull(sd_participantID__sigma_Intercept)
+sd_sigma_m  <- mean(sd_sigma)
+sd_sigma_ci <- quantile(sd_sigma, c(0.025, 0.975))
+
+# participant-level residual SDs (ST), from the draws
+sigma_draws <- exp(coef(selected_fit, summary = FALSE)$participantID[, , "sigma_Intercept"])
+sigma_part <- tibble(participantID = colnames(sigma_draws),
+                     sigma_m  = colMeans(sigma_draws),
+                     sigma_lo = apply(sigma_draws, 2, quantile, 0.025),
+                     sigma_hi = apply(sigma_draws, 2, quantile, 0.975)) |>
+  left_join(part_obs, by = "participantID")
+
+```
+
+In the selected model, log σ varies between participants with an SD of `r round(sd_sigma_m, 2)` (95% CrI `r round(sd_sigma_ci[1], 2)`–`r round(sd_sigma_ci[2], 2)`): a participant one SD above the average responds with about `r round(exp(2 * sd_sigma_m), 1)` times as much residual noise as a participant one SD below it. Participant-level residual SDs range from `r round(min(sigma_part$sigma_m), 2)` to `r round(max(sigma_part$sigma_m), 2)` ST.
+
+```{r}
+#| label: fig-sigma
+#| fig-cap: "Residual SD per participant (posterior mean and 95% CrI, selected model) against the participant's observed share of midpoint responses. Dashed line: one slider step at the midpoint (0.57 ST)."
+#| fig-height: 4
+
+sigma_part |>
+  ggplot(aes(x = midpoint, y = sigma_m)) +
+  geom_hline(yintercept = 2 * half_step_st, lty = "dashed", colour = "grey50") +
+  geom_pointrange(aes(ymin = sigma_lo, ymax = sigma_hi), colour = "#B12A90",
+                  size = 0.25, linewidth = 0.4) +
+  scale_x_continuous(labels = scales::percent) +
+  scale_y_log10() +
+  labs(x = "midpoint responses (observed)", y = "residual SD σ (ST, log scale)")
+
+```
+
+# Posterior predictive checks {#sec-ppc}
+
+Posterior predictive checks ask whether data simulated from the fitted model resemble the observed data. Simulated percepts are mapped onto the slider grid before the comparison, so that observed and simulated responses are on the same scale. We check (i) the overall distribution over slider positions, (ii) the mean, spread and share of midpoint responses in each Δf0 × Δt cell, and (iii) each participant's response SD, share of midpoint responses and sensitivity to the direction of the perturbation.
+
+```{r}
+#| label: posterior-predict
+
+yrep <- map(models, \(m) ppc_draws_slider(m, ndraws = ndraws_ppc))
+
+ppc_all <- imap_dfr(yrep, \(yr, m) ppc_checks(yr, xdata) |> mutate(model = m)) |>
+  mutate(model_label = factor(model_labels[model], levels = model_info$label))
+
+```
+
+## Distribution over slider positions
+
+```{r}
+#| label: fig-ppc-positions
+#| fig-cap: "Share of responses at each slider position (bars: observed; point ranges: posterior predictive mean and 95% interval). Square-root scale, so that both the midpoint spike and the tails are visible."
+#| fig-height: 5
+
+obs_pos  <- tibble(hz = slider_hz, observed = position_share(xdata$response_f_rel_st))
+pred_pos <- imap_dfr(yrep, \(yr, m) ppc_positions(yr) |> mutate(model = m)) |>
+  mutate(model_label = factor(model_labels[model], levels = model_info$label))
+
+ggplot(pred_pos, aes(x = hz)) +
+  geom_col(data = obs_pos, aes(y = observed), fill = "grey80", width = 4) +
+  geom_pointrange(aes(y = pred_mean, ymin = lower, ymax = upper, colour = model_label),
+                  size = 0.15, linewidth = 0.4) +
+  facet_wrap(~ model_label, ncol = 2) +
+  scale_colour_manual(values = model_colours, guide = "none") +
+  scale_x_continuous(breaks = seq(100, 200, 20)) +
+  scale_y_sqrt(labels = scales::percent) +
+  labs(x = "slider position (Hz)", y = "share of responses (square-root scale)")
+
+```
+
+## Coverage
+
+```{r}
+#| label: tbl-ppc-coverage
+#| tbl-cap: "Proportion of the 63 design cells and of the participants in which the observed statistic falls inside the 95% posterior predictive interval."
+
+ppc_all |>
+  group_by(Model = model_label, stat) |>
+  summarise(coverage = mean(covered), .groups = "drop") |>
+  mutate(coverage = scales::percent(coverage, accuracy = 1),
+         stat = factor(ppc_stat_names[stat], levels = ppc_stat_names)) |>
+  arrange(stat) |>
+  pivot_wider(names_from = stat, values_from = coverage) |>
+  kable()
+
+```
+
+```{r}
+#| label: ppc-plot-functions
+
+plot_cell_ppc <- function(stat_name, ylab) {
+  ppc_all |>
+    filter(stat == stat_name) |>
+    separate(key, into = c("delta_f_raw", "delta_t"), sep = "\\.", convert = TRUE) |>
+    ggplot(aes(x = delta_t)) +
+    geom_pointrange(aes(y = pred_mean, ymin = lower, ymax = upper, colour = model_label),
+                    position = position_dodge(width = 14), size = 0.15, linewidth = 0.4) +
+    geom_point(aes(y = observed), shape = 4, size = 2, stroke = 0.9) +
+    facet_wrap(~ delta_f_raw, nrow = 3,
+               labeller = as_labeller(\(x) paste0("Δf0 = ", x, " Hz"))) +
+    scale_x_continuous(breaks = sort(unique(xdata$delta_t))) +
+    scale_colour_manual(values = model_colours) +
+    labs(x = "slope duration Δt (ms)", y = ylab, colour = NULL) +
+    theme(legend.position = "bottom")
+}
+
+plot_part_ppc <- function(stat_name, xlab) {
+  d <- ppc_all |> filter(stat == stat_name)
+  ord <- d |> filter(model == "M1") |> arrange(observed) |> pull(key)
+  d |>
+    mutate(key = factor(key, levels = ord)) |>
+    ggplot(aes(y = key)) +
+    geom_linerange(aes(xmin = lower, xmax = upper, colour = model_label), linewidth = 0.6) +
+    geom_point(aes(x = observed), shape = 4, size = 1.2) +
+    facet_wrap(~ model_label, nrow = 1, labeller = label_wrap_gen(18)) +
+    scale_colour_manual(values = model_colours, guide = "none") +
+    labs(x = xlab, y = "participant") +
+    theme(axis.text.y = element_blank(), panel.grid.major.y = element_blank())
+}
+
+```
+
+::: panel-tabset
+### Cell means
+
+```{r}
+#| label: fig-ppc-cell-mean
+#| fig-cap: "Mean response per Δf0 × Δt cell. Crosses: observed; point ranges: posterior predictive means and 95% intervals of each model (on the slider grid)."
+#| fig-height: 7.5
+plot_cell_ppc("mean", "mean response (ST)")
+```
+
+### Cell SDs
+
+```{r}
+#| label: fig-ppc-cell-sd
+#| fig-cap: "Response SD per cell. Crosses: observed; point ranges: posterior predictive 95% intervals."
+#| fig-height: 7.5
+plot_cell_ppc("sd", "SD of responses (ST)")
+```
+
+### Cell midpoint share
+
+```{r}
+#| label: fig-ppc-cell-midpoint
+#| fig-cap: "Share of midpoint responses per cell. Crosses: observed; point ranges: posterior predictive 95% intervals."
+#| fig-height: 7.5
+plot_cell_ppc("prop_midpoint", "proportion of midpoint responses")
+```
+
+### Participant SD
+
+```{r}
+#| label: fig-ppc-part-sd
+#| fig-cap: "Response SD per participant (crosses: observed; lines: 95% posterior predictive intervals). Participants ordered by observed SD."
+#| fig-height: 6
+plot_part_ppc("participant_sd", "response SD (ST)")
+```
+
+### Participant midpoint share
+
+```{r}
+#| label: fig-ppc-part-midpoint
+#| fig-cap: "Share of midpoint responses per participant (crosses: observed; lines: 95% posterior predictive intervals)."
+#| fig-height: 6
+plot_part_ppc("participant_midpoint", "proportion of midpoint responses")
+```
+
+### Participant sensitivity
+
+```{r}
+#| label: fig-ppc-part-sens
+#| fig-cap: "Sensitivity per participant: mean response to rising minus falling perturbations (crosses: observed; lines: 95% posterior predictive intervals)."
+#| fig-height: 6
+plot_part_ppc("participant_sensitivity", "rising minus falling (ST)")
+```
+:::
+
+# Model predictions {#sec-predictions}
+
+Population-level predictions (random effects set to zero) are computed for every Δf0 × Δt combination of the design. They refer to the mean of the latent percept, which can lie beyond the ends of the slider.
+
+```{r}
+#| label: epred
+
+# dummy values for the censoring variables, which brms may require in newdata
+pred_grid <- xdata |>
+  distinct(delta_f_raw, delta_f_raw_st, delta_f_raw_st_o, delta_t, delta_t_o) |>
+  arrange(delta_f_raw, delta_t) |>
+  mutate(y_cens = 0, y_hi = 0, censored = "interval")
+
+epred_all <- map_dfr(models, function(m) {
+  epred_draws(m, newdata = pred_grid, re_formula = NA) |>
+    ungroup() |>
+    select(.draw, delta_f_raw, delta_f_raw_st, delta_t, .epred)
+}, .id = "model") |>
+  mutate(model_label = factor(model_labels[model], levels = model_info$label))
+
+pred_summary <- epred_all |>
+  group_by(model, model_label, delta_f_raw, delta_f_raw_st, delta_t) |>
+  summarise(pred_m    = mean(.epred),
+            pred_0025 = quantile(.epred, 0.025),
+            pred_0975 = quantile(.epred, 0.975),
+            .groups = "drop")
+
+# observed: participant means per cell, then mean and 95% CI across participants
+obs_cells <- xdata |>
+  group_by(participantID, delta_f_raw, delta_f_raw_st, delta_t) |>
+  summarise(y = mean(response_f_rel_st), .groups = "drop") |>
+  group_by(delta_f_raw, delta_f_raw_st, delta_t) |>
+  summarise(obs_m  = mean(y),
+            obs_lo = obs_m - 1.96 * sd(y) / sqrt(n()),
+            obs_hi = obs_m + 1.96 * sd(y) / sqrt(n()),
+            .groups = "drop")
+
+```
+
+## Recovered pitch in semitones
+
+```{r}
+#| label: fig-pred-st
+#| fig-cap: "Model predictions (lines: posterior means; ribbons: 95% credible intervals) for all four models, compared with the observed data (black: mean across participants ± 95% CI). Panels show the extent of the perturbation Δf0."
+#| fig-height: 7.5
+
+ggplot(pred_summary, aes(x = delta_t)) +
+  geom_hline(yintercept = 0, colour = "grey60") +
+  geom_ribbon(aes(ymin = pred_0025, ymax = pred_0975, fill = model_label), alpha = 0.15) +
+  geom_line(aes(y = pred_m, colour = model_label), linewidth = 0.8) +
+  geom_pointrange(data = obs_cells, aes(y = obs_m, ymin = obs_lo, ymax = obs_hi),
+                  size = 0.2, linewidth = 0.4) +
+  facet_wrap(~ delta_f_raw, nrow = 3,
+             labeller = as_labeller(\(x) paste0("Δf0 = ", x, " Hz"))) +
+  scale_x_continuous(breaks = sort(unique(xdata$delta_t))) +
+  scale_colour_manual(values = model_colours) +
+  scale_fill_manual(values = model_colours) +
+  labs(x = "slope duration Δt (ms)", y = "recovered pitch (ST re 150 Hz)",
+       colour = NULL, fill = NULL) +
+  theme(legend.position = "bottom")
+
+```
+
+```{r}
+#| label: fig-data-v-model
+#| fig-cap: !expr paste0("Observed mean responses (left) and predictions of the selected model, ", selected_label, " (right), by perturbation extent (colour) and duration.")
+#| fig-height: 4.5
+
+plot_lines <- function(df, y, ylab) {
+  ggplot(df, aes(x = delta_t, y = {{ y }},
+                 colour = factor(delta_f_raw), group = factor(delta_f_raw))) +
+    geom_line(linewidth = 2.5, colour = "black") +
+    geom_line(linewidth = 2) +
+    scale_x_continuous(breaks = sort(unique(xdata$delta_t))) +
+    scale_colour_viridis_d() +
+    labs(x = "slope duration (ms)", y = ylab, colour = "f0 slope (Hz)") +
+    guides(colour = guide_legend(reverse = TRUE))
+}
+
+(plot_lines(obs_cells, obs_m, "observed mean response (ST)") + labs(title = "Data") |
+   plot_lines(filter(pred_summary, model == selected_model), pred_m, "predicted percept (ST)") +
+   labs(title = "Selected model")) +
+  plot_layout(axes = "collect_y", guides = "collect") &
+  coord_cartesian(ylim = c(-1, 1))
+
+```
+
+## Proportion of recovered pitch (Prec%) {#sec-prop}
+
+Prec% expresses the predicted percept as a proportion of the physical perturbation (Δf0 in semitones). For reference, 0 corresponds to complete perceptual compensation. As a psychoacoustic benchmark, we show the recovery predicted by d'Alessandro et al.'s (1998) weighted time-average model of onset pitch, which describes auditory integration without speech-specific compensation. Because the model was fitted to musically trained listeners, we show it both as an upper benchmark and calibrated to Hombert's (1975) untrained listeners (see the descriptive supplement, section "Psychoacoustic benchmark", for details and the check against Hombert's data).
+
+```{r}
+#| label: benchmark
+
+# weighted time-average model: wta_prec() and onset_dir() in discrete_helpers.R
+
+# calibration to Hombert's untrained listeners (120 Hz baseline), per onset direction
+calibration <- hombert |>
+  transmute(dir = onset_dir(target),
+            observed = val_st / target_st,
+            model = map2_dbl(target, slope_dur, \(f, t) wta_prec(f, t, base = 120))) |>
+  group_by(dir) |>
+  summarise(factor = mean(observed) / mean(model), .groups = "drop")
+
+benchmark <- pred_grid |>
+  filter(delta_f_raw != 0) |>
+  distinct(delta_f_raw, delta_t) |>
+  mutate(dir = onset_dir(delta_f_raw),
+         model = map2_dbl(delta_f_raw, delta_t, \(f, t) wta_prec(f, t, base = 150))) |>
+  left_join(calibration, by = "dir") |>
+  mutate(calibrated = model * factor)
+
+```
+
+```{r}
+#| label: prop
+
+prop_summary <- epred_all |>
+  filter(delta_f_raw != 0) |>
+  mutate(prop = .epred / delta_f_raw_st) |>
+  group_by(model, model_label, delta_f_raw, delta_t) |>
+  summarise(pred_m    = mean(prop),
+            pred_0025 = quantile(prop, 0.025),
+            pred_0975 = quantile(prop, 0.975),
+            .groups = "drop")
+
+obs_prop <- obs_cells |>
+  filter(delta_f_raw != 0) |>
+  mutate(across(c(obs_m, obs_lo, obs_hi), \(v) v / delta_f_raw_st),
+         # dividing by a negative Δf0 swaps the CI bounds
+         lo = pmin(obs_lo, obs_hi), hi = pmax(obs_lo, obs_hi))
+
+```
+
+```{r}
+#| label: fig-pred-prop
+#| fig-cap: "Proportion of recovered pitch (Prec%) predicted by each model (coloured lines and 95% CrI ribbons) and observed (black, ± 95% CI). Grey lines: psychoacoustic benchmark (weighted time-average model of onset pitch; dotted: upper benchmark for trained listeners; solid: calibrated to Hombert's untrained listeners). Dashed line: 0 (full compensation)."
+#| fig-height: 7
+
+ggplot(prop_summary, aes(x = delta_t)) +
+  geom_hline(yintercept = 0, lty = "dashed", colour = "grey40") +
+  geom_line(data = benchmark, aes(y = model), lty = "dotted", colour = "grey30", linewidth = 0.7) +
+  geom_line(data = benchmark, aes(y = calibrated), colour = "grey30", linewidth = 0.7) +
+  geom_ribbon(aes(ymin = pred_0025, ymax = pred_0975, fill = model_label), alpha = 0.15) +
+  geom_line(aes(y = pred_m, colour = model_label), linewidth = 0.8) +
+  geom_pointrange(data = obs_prop, aes(y = obs_m, ymin = lo, ymax = hi),
+                  size = 0.2, linewidth = 0.4) +
+  facet_wrap(~ delta_f_raw, nrow = 2,
+             labeller = as_labeller(\(x) paste0("Δf0 = ", x, " Hz"))) +
+  scale_x_continuous(breaks = sort(unique(xdata$delta_t))) +
+  scale_y_continuous(labels = scales::percent) +
+  scale_colour_manual(values = model_colours) +
+  scale_fill_manual(values = model_colours) +
+  coord_cartesian(ylim = c(-0.2, 0.8)) +
+  labs(x = "slope duration Δt (ms)", y = "recovered proportion of the perturbation",
+       colour = NULL, fill = NULL) +
+  theme(legend.position = "bottom")
+
+```
+
+```{r}
+#| label: tbl-prop
+#| tbl-cap: !expr paste0("Predicted Prec% (posterior mean [95% CrI]) of the selected model, ", selected_label, ", per perturbation extent (rows) and duration (columns).")
+
+prop_summary |>
+  filter(model == selected_model) |>
+  mutate(cell = sprintf("%.0f%% [%.0f, %.0f]", 100 * pred_m, 100 * pred_0025, 100 * pred_0975),
+         delta_t = paste(delta_t, "ms")) |>
+  select(`Δf0 (Hz)` = delta_f_raw, delta_t, cell) |>
+  pivot_wider(names_from = delta_t, values_from = cell) |>
+  kable()
+
+```
+
+# Directional hypotheses (RQ1.1) {#sec-hypotheses}
+
+The three pre-registered directional hypotheses are evaluated on population-level predictions, averaging with equal weight over the levels of the respective other predictor (see `contrasts_from()` in `discrete_helpers.R`):
+
+- **Δf0:** the difference between Δf0 = +40 and −40 Hz, divided by the number of steps (8), averaged over all Δt levels.
+- **Δt:** the difference between Δt = 140 and 20 ms, divided by the number of steps (6), multiplied by the sign of Δf0 (so that a positive value means a larger *magnitude* of recovered pitch for longer perturbations, regardless of direction), averaged over all non-zero Δf0 levels.
+- **Interaction:** the Δf0 contrast (+40 vs −40 Hz) at Δt = 140 ms minus the same contrast at Δt = 20 ms.
+
+The evidence ratio (BF) is the proportion of posterior draws above zero divided by the proportion below zero. Labels follow the pre-registered terminology.
+
+```{r}
+#| label: hypotheses
+
+hyp_draws <- contrasts_from(epred_all) |>
+  mutate(model_label = factor(model_labels[model], levels = model_info$label))
+
+hyp_summary <- summarise_hypotheses(hyp_draws, model, model_label)
+
+```
+
+```{r}
+#| label: tbl-hypotheses
+#| tbl-cap: "Directional hypothesis tests (posterior mean [95% CrI]). The pre-registered test is based on M1; the other models are shown as robustness checks."
+
+hyp_summary |>
+  arrange(hypothesis, model) |>
+  transmute(
+    Hypothesis = hypothesis,
+    Model = model_label,
+    Estimate = sprintf("%.3f [%.3f, %.3f]", mean, lower, upper),
+    `P(> 0)` = round(n_pos / n, 3),
+    BF,
+    Evidence = evidence
+  ) |>
+  kable()
+
+```
+
+```{r}
+#| label: fig-hypotheses
+#| fig-cap: "Posterior distributions of the three directional contrasts for each model (the pre-registered test uses M1). Dashed line: zero."
+#| fig-height: 6
+
+hyp_draws |>
+  ggplot(aes(x = estimate, y = fct_rev(model_label), fill = model_label)) +
+  stat_halfeye(.width = 0.95, point_size = 1.5) +
+  geom_vline(xintercept = 0, lty = "dashed") +
+  facet_wrap(~ hypothesis, scales = "free_x", ncol = 1) +
+  scale_fill_manual(values = model_colours, guide = "none") +
+  labs(x = "posterior estimate (ST)", y = NULL)
+
+```
+
+# Sensitivity analysis: priors {#sec-prior-sensitivity}
+
+To check that the directional conclusions do not depend on the weakly informative priors, we refit the pre-registered model (M1) and, if different, the selected model with flat (improper uniform) priors for all population-level effects of the mean and very wide priors for all group-level standard deviations of the mean (Student-t with 3 degrees of freedom, scale 10 ST, i.e. about 40 times wider than the main priors). The priors for the intercept, the random-effect correlations and the residual scale are kept as in the main analysis, so that only the priors the reviewer asked about change. The three directional contrasts are then computed exactly as in @sec-hypotheses.
+
+```{r}
+#| label: fit-wide-priors
+#| results: hide
+
+priors_wide_for <- function(p) {
+  c(p[p$class %in% c("Intercept", "cor") | p$dpar == "sigma", ],   # unchanged
+    prior(student_t(3, 0, 10), class = "sd"))                      # very wide SDs of the mean
+  # no prior for class "b": brms then uses flat priors for all population-level effects
+}
+
+prior_sens_models <- unique(c("M1", selected_model))
+
+fits_wide <- map(set_names(prior_sens_models), \(m)
+  fit_discrete(mean_formulas[[m]], data = xdata, prior = priors_wide_for(model_priors[[m]]),
+               file_name = paste0("Q1_", m, "_discrete_wide_priors"), model_dir = model_dir,
+               threads = threads_per_chain, add_loo = FALSE))
+
+```
+
+```{r}
+#| label: tbl-wide-convergence
+#| tbl-cap: "Sampling diagnostics of the models refitted with flat and very wide priors."
+
+map_dfr(fits_wide, conv_diag, .id = "model") |>
+  mutate(Model = model_labels[model],
+         `max R̂` = round(`max R̂`, 3),
+         `min E-BFMI` = round(`min E-BFMI`, 2),
+         across(c(`min bulk ESS`, `min tail ESS`, `mean steps per iteration`), round),
+         across(c(`warmup (min)`, `sampling (min)`), \(x) round(x, 1))) |>
+  select(Model, everything(), -model) |>
+  kable()
+
+```
+
+```{r}
+#| label: prior-sensitivity
+
+epred_wide <- imap_dfr(fits_wide, \(fit, m)
+  epred_draws(fit, newdata = pred_grid, re_formula = NA) |>
+    ungroup() |>
+    transmute(model = m, .draw, delta_f_raw, delta_f_raw_st, delta_t, .epred))
+
+sens_draws <- bind_rows(
+  hyp_draws |> filter(model %in% prior_sens_models) |>
+    select(model, .draw, estimate, hypothesis) |>
+    mutate(priors = "main (weakly informative)"),
+  contrasts_from(epred_wide) |>
+    mutate(priors = "flat effects, wide SDs")
+) |>
+  mutate(model_label = factor(model_labels[model], levels = model_info$label),
+         priors = factor(priors, levels = c("main (weakly informative)",
+                                            "flat effects, wide SDs")))
+
+sens_summary <- summarise_hypotheses(sens_draws, model_label, priors)
+
+# do the conclusions (evidence category) agree between prior settings?
+sens_agree <- sens_summary |>
+  group_by(hypothesis, model_label) |>
+  summarise(agree = n_distinct(evidence) == 1, .groups = "drop")
+
+```
+
+```{r}
+#| label: tbl-prior-sensitivity
+#| tbl-cap: "Directional hypothesis tests under the main priors and under flat priors for population-level effects with very wide priors for group-level SDs (posterior mean [95% CrI])."
+
+sens_summary |>
+  arrange(hypothesis, model_label, priors) |>
+  transmute(Hypothesis = hypothesis,
+            Model = model_label,
+            Priors = priors,
+            Estimate = sprintf("%.3f [%.3f, %.3f]", mean, lower, upper),
+            `P(> 0)` = round(n_pos / n, 3),
+            BF,
+            Evidence = evidence) |>
+  kable()
+
+```
+
+```{r}
+#| label: fig-prior-sensitivity
+#| fig-cap: "Posterior distributions of the three directional contrasts under the main priors and under flat priors for population-level effects with very wide priors for group-level SDs. Dashed line: zero."
+#| fig-height: 6
+
+sens_draws |>
+  ggplot(aes(x = estimate, y = fct_rev(model_label), fill = priors)) +
+  stat_halfeye(.width = 0.95, point_size = 1.2, alpha = 0.6,
+               position = position_dodge(width = 0.6)) +
+  geom_vline(xintercept = 0, lty = "dashed") +
+  facet_wrap(~ hypothesis, scales = "free_x", ncol = 1) +
+  scale_fill_manual(values = c("#31688E", "#E69F00")) +
+  labs(x = "posterior estimate (ST)", y = NULL, fill = NULL) +
+  theme(legend.position = "bottom")
+
+```
+
+The evidence category is the same under both prior settings for `r sum(sens_agree$agree)` of `r nrow(sens_agree)` tests`r if (all(sens_agree$agree)) "; the directional conclusions therefore do not depend on the choice of priors" else "; see the table for the tests that differ"`.
+
+# Participant-level estimates for RQ2 {#sec-participants}
+
+For the random-forest analysis (RQ2), we derive each participant's average recovered proportion (Prec%) from the selected model (`r selected_label`), including the participant's random effects. Note that these estimates are partially pooled toward the population mean (shrinkage); with a participant-specific residual scale, participants with noisy responses are pooled more strongly than participants with consistent responses.
+
+```{r}
+#| label: participant-estimates
+
+newdat <- crossing(pred_grid, participantID = unique(xdata$participantID))
+
+preds <- fitted(selected_fit, newdata = newdat, re_formula = NULL, summary = TRUE)
+
+predictions <- bind_cols(newdat, as_tibble(preds)) |>
+  filter(delta_f_raw != 0) |>
+  mutate(P_prop = Estimate / delta_f_raw_st)
+
+predictions_agg <- predictions |>
+  group_by(participantID) |>
+  summarise(P_prop = mean(P_prop))
+
+write_csv(predictions_agg, file.path(data_dir, "participant_estimated_forRF.csv"))
+
+```
+
+```{r}
+#| label: fig-participants
+#| fig-cap: "Distribution of participant-level Prec% averaged across all conditions (points: individual participants). Dashed line: 0 (full compensation); grey lines: psychoacoustic benchmark averaged over the same conditions (dotted: upper benchmark for trained listeners; solid: calibrated to Hombert's untrained listeners)."
+#| fig-height: 3.5
+
+predictions_agg |>
+  ggplot(aes(x = P_prop)) +
+  geom_density(fill = "#dd1c77", alpha = 0.5) +
+  geom_point(y = 0, size = 3, pch = 21, colour = "white", fill = "#dd1c77") +
+  geom_vline(xintercept = 0, lty = "dashed") +
+  geom_vline(xintercept = mean(benchmark$model), lty = "dotted", colour = "grey30") +
+  geom_vline(xintercept = mean(benchmark$calibrated), colour = "grey30") +
+  scale_x_continuous(breaks = seq(-0.2, 0.8, 0.1), labels = scales::percent) +
+  coord_cartesian(xlim = c(-0.1, max(0.6, mean(benchmark$model) + 0.05))) +
+  labs(x = "recovered proportion of the perturbation (Prec%)", y = NULL)
+
+```
+
+# Session information {.unnumbered}
+
+::: {.callout-note collapse="true"}
+## R session
+
+```{r}
+#| label: session-info
+#| echo: false
+sessionInfo()
+```
+:::

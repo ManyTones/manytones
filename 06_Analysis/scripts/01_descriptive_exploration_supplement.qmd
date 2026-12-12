@@ -1,0 +1,775 @@
+---
+title: "Supplementary Material: Descriptive exploration of the pilot data"
+author: Timo Roettger
+date: today
+format:
+  html:
+    embed-resources: true
+    toc: true
+    toc-depth: 3
+    number-sections: true
+    code-fold: true
+    code-summary: "Show code"
+    code-tools: true
+    fig-width: 9
+    fig-height: 6
+    fig-dpi: 150
+    df-print: kable
+execute:
+  echo: true
+  warning: false
+  message: false
+editor: visual
+---
+
+```{r}
+#| label: setup
+#| include: FALSE
+
+if (!require("pacman")) install.packages("pacman")
+pacman::p_load(tidyverse, here, knitr, kableExtra, patchwork, plotly, htmlwidgets,
+               ggrepel, gghighlight)
+
+theme_set(theme_minimal(base_size = 11))
+
+# Find a project folder whether here() resolves to the repository root, to
+# 06_Analysis, or not at all (Quarto renders from the folder the .qmd is in).
+find_dir <- function(...) {
+  candidates <- c(
+    here::here("06_Analysis", ...),
+    here::here(...),
+    file.path("..", ...),
+    file.path(...)
+  )
+  hit <- candidates[dir.exists(candidates)][1]
+  if (is.na(hit)) {
+    stop("Could not find '", file.path(...), "'. here() resolves to ",
+         here::here(), ". Tried:\n", paste(candidates, collapse = "\n"))
+  }
+  normalizePath(hit)
+}
+
+data_dir <- find_dir("data", "derived")
+
+# shared helpers: the psychoacoustic benchmark (wta_pitch(), wta_prec()) is
+# defined once there and used by scripts 01, 03 and 04
+helper_dir <- tryCatch(find_dir("scripts", "R"), error = function(e) find_dir("R"))
+source(file.path(helper_dir, "discrete_helpers.R"))
+
+# figures are saved only if a plots folder exists
+plots_dir <- tryCatch(find_dir("plots"), error = function(e) NULL)
+
+# year of data collection, used to compute (approximate) age
+study_year <- 2026
+
+```
+
+```{r}
+#| label: data_wrangling
+
+# load in data 2026/06/01
+xdata   <- read_csv(file.path(data_dir, "data_after_exclusion.csv"))
+hombert <- read_csv(file.path(data_dir, "hombert.csv"))
+
+# proportion of the perturbation that is recovered (semitones); undefined for
+# flat control trials
+xdata <- xdata |>
+  mutate(recovered_f0_st = ifelse(delta_f_raw != 0,
+                                  response_f_rel_st / delta_f_raw_st,
+                                  NA_real_))
+
+n_part <- n_distinct(xdata$participantID)
+
+```
+
+# Reading guide
+
+This document explores the pilot data (n = `r n_part` listeners after exclusions) descriptively. After describing the sample (@sec-sample) and the raw response categories (@sec-categories), it shows how the pitch response changes as a function of the extent (Δf0) and duration (Δt) of the onset f0 perturbation (@sec-means), compares the pilot with Hombert (1975) (@sec-hombert) and with a psychoacoustic model of onset pitch (@sec-benchmark), and turns to individual differences: the response noise on control trials (@sec-control), individual response patterns (@sec-individuals), the proportion of recovered f0 and its reliability (@sec-recovered), and the accuracy of direction judgements (@sec-accuracy).
+
+All responses are expressed in semitones (ST) relative to the 150 Hz baseline. Code is folded by default; click "Show code" to expand.
+
+# Descriptive exploration
+
+## Sample {#sec-sample}
+
+```{r}
+#| label: tbl-sample
+#| tbl-cap: "Pilot sample after exclusions."
+
+participants <- xdata |>
+  distinct(participantID, .keep_all = TRUE) |>
+  mutate(age = study_year - birthyear)
+
+trials_pp <- count(xdata, participantID)$n
+
+tibble(
+  Participants = n_part,
+  Trials = nrow(xdata),
+  `Trials per participant (range)` = paste(range(trials_pp), collapse = "–"),
+  `Age (median, range)` = sprintf("%.0f (%.0f–%.0f)", median(participants$age, na.rm = TRUE),
+                                  min(participants$age, na.rm = TRUE),
+                                  max(participants$age, na.rm = TRUE)),
+  Sex = participants |> count(sex) |> mutate(s = paste0(sex, ": ", n)) |>
+    pull(s) |> paste(collapse = ", ")
+) |>
+  pivot_longer(everything(), names_to = "Item", values_to = "Value",
+               values_transform = as.character) |>
+  kable(col.names = c("", "Value"))
+
+```
+
+Participants whose reported birth year is incompatible with the 18–40 age range were excluded during data cleaning. Because only the birth year is known, ages are approximate (± 1 year).
+
+## Response categories {#sec-categories}
+
+Before looking at mean responses, it helps to see how often listeners moved the slider at all. Each response is either lower than the baseline, at the slider midpoint (no perceived change), or higher than the baseline.
+
+```{r}
+#| label: fig-categories
+#| fig-cap: "Share of responses judged lower than, equal to (slider at the midpoint) or higher than the baseline, by f0 perturbation (x-axis) and slope duration (panels)."
+#| fig-height: 5
+
+xdata |>
+  mutate(response = factor(response_dir, levels = c("l", "m", "h"),
+                           labels = c("lower", "no change", "higher"))) |>
+  count(delta_f_raw, delta_t, response) |>
+  group_by(delta_f_raw, delta_t) |>
+  mutate(share = n / sum(n)) |>
+  ungroup() |>
+  ggplot(aes(x = factor(delta_f_raw), y = share, fill = response)) +
+  geom_col(width = 0.8) +
+  facet_wrap(~ delta_t, nrow = 2, labeller = as_labeller(\(x) paste0("Δt = ", x, " ms"))) +
+  scale_y_continuous(labels = scales::percent) +
+  scale_fill_manual(values = c("#31688E", "grey75", "#E69F00")) +
+  labs(x = "f0 perturbation (Hz)", y = "share of responses", fill = NULL) +
+  theme(legend.position = "bottom")
+
+```
+
+Overall, `r scales::percent(mean(xdata$response_dir == "m"), accuracy = 1)` of responses are at the slider midpoint (`r scales::percent(mean(xdata$response_dir[xdata$delta_f_raw == 0] == "m"), accuracy = 1)` on flat control trials, `r scales::percent(mean(xdata$response_dir[xdata$delta_f_raw != 0] == "m"), accuracy = 1)` on trials with a perturbation). The mean responses in the following sections therefore average over many trials on which no change was reported.
+
+## Overall means {#sec-means}
+
+```{r}
+#| label: cell-means
+
+cell_means <- xdata |>
+  group_by(participantID, delta_f_raw, delta_f_raw_st, delta_t) |>
+  summarise(y = mean(response_f_rel_st, na.rm = TRUE), .groups = "drop") |>
+  group_by(delta_f_raw, delta_f_raw_st, delta_t) |>
+  summarise(response_f_rel_st = mean(y),
+            se = sd(y) / sqrt(n()),
+            .groups = "drop") |>
+  mutate(delta_f_raw_ord = as.ordered(delta_f_raw))
+
+trial_means <- xdata |>
+  group_by(delta_f_raw, delta_t) |>
+  summarise(trial_mean = mean(response_f_rel_st, na.rm = TRUE), .groups = "drop")
+
+max_weighting_diff <- cell_means |>
+  left_join(trial_means, by = c("delta_f_raw", "delta_t")) |>
+  summarise(max(abs(response_f_rel_st - trial_mean))) |>
+  pull()
+
+```
+
+```{r}
+#| label: fig-means
+#| fig-cap: "Mean pitch response for all combinations of f0 perturbation (colour, Hz) and slope duration. Means are computed over participant means."
+
+descriptive_plot <-
+  ggplot(cell_means,
+         aes(x = delta_t, y = response_f_rel_st,
+             colour = delta_f_raw_ord, group = delta_f_raw_ord)) +
+  geom_line(linewidth = 2.5, colour = "black") +   # background outline
+  geom_line(linewidth = 2) +                        # coloured line
+  scale_y_continuous(breaks = seq(-1, 1, 0.2)) +
+  scale_x_continuous(breaks = sort(unique(xdata$delta_t))) +
+  scale_colour_viridis_d() +
+  coord_cartesian(ylim = c(-1, 1)) +
+  labs(x = "slope duration (ms)",
+       y = "mean pitch response (ST)",
+       colour = "f0 perturbation (Hz)") +
+  guides(colour = guide_legend(reverse = TRUE))
+
+descriptive_plot
+
+```
+
+The responses are ordered by the direction and extent of the perturbation, albeit noisily, and the effects are much smaller than the original study suggested (see @sec-hombert). Averaging over participants rather than trials changes cell means by at most `r round(max_weighting_diff, 3)` ST.
+
+## Comparison with Hombert (1975) {#sec-hombert}
+
+Hombert used a 120 Hz baseline, we use 150 Hz. The same perturbation in Hz is therefore larger in semitones in Hombert's study (e.g. −20 Hz is `r round(12 * log2(100/120), 2)` ST at 120 Hz but `r round(12 * log2(130/150), 2)` ST at 150 Hz). The comparison in semitones (@fig-hombert-st) therefore slightly favours Hombert; the comparison as a proportion of the perturbation (@fig-hombert-prop) corrects for this.
+
+```{r}
+#| label: hombert-data
+
+hombert_long <- hombert |>
+  transmute(dataset = "Hombert (1975)",
+            delta_f_raw = target,
+            delta_f_raw_st = target_st,   # relative to Hombert's 120 Hz baseline
+            delta_t = slope_dur,
+            response_f_rel_st = val_st)
+
+comparison <- cell_means |>
+  transmute(dataset = "Pilot", delta_f_raw, delta_f_raw_st, delta_t, response_f_rel_st) |>
+  bind_rows(hombert_long) |>
+  mutate(prec = ifelse(delta_f_raw != 0, response_f_rel_st / delta_f_raw_st, NA_real_),
+         dataset = factor(dataset, levels = c("Hombert (1975)", "Pilot")),
+         delta_f_raw_ord = as.ordered(delta_f_raw))
+
+comparison_plot <- function(df, y, ylab) {
+  ggplot(df, aes(x = delta_t, y = {{ y }}, colour = delta_f_raw_ord)) +
+    geom_line(aes(group = interaction(delta_f_raw, dataset)), linewidth = 2, colour = "black") +
+    geom_line(aes(group = interaction(delta_f_raw, dataset)), linewidth = 1.5) +
+    geom_text_repel(
+      data = df |> group_by(dataset, delta_f_raw) |> filter(delta_t == max(delta_t)),
+      aes(label = delta_f_raw),
+      direction = "y", nudge_x = 25, min.segment.length = 0,
+      segment.color = alpha("grey40", 0.2), segment.size = 0.4,
+      fontface = "bold", show.legend = FALSE
+    ) +
+    scale_x_continuous(breaks = seq(0, 250, 50), limits = c(0, 300)) +
+    scale_colour_viridis_d() +
+    labs(subtitle = paste0("Hombert (1975, n = 10) vs. pilot (n = ", n_part, ")"),
+         x = "slope duration (ms)", y = ylab) +
+    facet_grid(~ dataset) +
+    theme(legend.position = "none")   # lines are labelled directly
+}
+
+save_plot <- function(plot, name) {
+  if (!is.null(plots_dir)) {
+    ggsave(file.path(plots_dir, name), plot = plot, device = "png",
+           width = 200, height = 120, units = "mm", dpi = 300)
+  }
+}
+
+```
+
+```{r}
+#| label: fig-hombert-st
+#| fig-cap: "Mean pitch response in Hombert (1975) and the pilot, in semitones relative to each study's baseline. Line labels give the f0 perturbation in Hz."
+
+hombert_comparison <- comparison_plot(comparison, response_f_rel_st, "mean pitch response (ST)") +
+  scale_y_continuous(limits = c(-7, 7), breaks = seq(-6, 6, 2))
+
+hombert_comparison
+save_plot(hombert_comparison, "hombert_comparison.png")
+
+```
+
+```{r}
+#| label: fig-hombert-prop
+#| fig-cap: "Proportion of the perturbation recovered (Prec%) in Hombert (1975) and the pilot. Dashed line: 0 (full compensation); dotted line: ⅓ (conventional psychoacoustic approximation after Rossi; see @sec-benchmark for a condition-specific benchmark)."
+
+hombert_comparison_prop <- comparison_plot(filter(comparison, delta_f_raw != 0), prec,
+                                           "proportion of the perturbation recovered") +
+  geom_hline(yintercept = 0, lty = "dashed", colour = "grey40") +
+  geom_hline(yintercept = 1/3, lty = "dotted", colour = "grey40") +
+  scale_y_continuous(labels = scales::percent)
+
+hombert_comparison_prop
+save_plot(hombert_comparison_prop, "hombert_comparison_prop.png")
+
+```
+
+Hombert's data, based on ten American listeners, are hardly representative of the pilot. @tbl-hombert compares the perturbations that were used in both studies.
+
+```{r}
+#| label: tbl-hombert
+#| tbl-cap: "Perturbations used in both Hombert (1975) and the pilot. Perturbation and response in semitones relative to each study's baseline (120 vs 150 Hz); Prec% = response / perturbation."
+
+comparison |>
+  filter(delta_f_raw %in% c(-20, -10, 10, 20), delta_t %in% c(40, 60, 100)) |>
+  mutate(dataset = ifelse(dataset == "Pilot", "pilot", "hombert")) |>
+  select(dataset, delta_f_raw, delta_t, delta_f_raw_st, response_f_rel_st, prec) |>
+  pivot_wider(names_from = dataset,
+              values_from = c(delta_f_raw_st, response_f_rel_st, prec)) |>
+  arrange(delta_f_raw, delta_t) |>
+  transmute(delta_f_raw, delta_t,
+            h_pert = round(delta_f_raw_st_hombert, 2),
+            p_pert = round(delta_f_raw_st_pilot, 2),
+            h_resp = round(response_f_rel_st_hombert, 2),
+            p_resp = round(response_f_rel_st_pilot, 2),
+            h_prec = scales::percent(prec_hombert, accuracy = 1),
+            p_prec = scales::percent(prec_pilot, accuracy = 1)) |>
+  kable(col.names = c("Δf0 (Hz)", "Δt (ms)", rep(c("Hombert", "Pilot"), 3))) |>
+  add_header_above(c(" " = 2, "Perturbation (ST)" = 2, "Response (ST)" = 2, "Prec%" = 2))
+
+```
+
+## Psychoacoustic benchmark {#sec-benchmark}
+
+How much recovery would we expect from hearing alone, before any speech-specific processing? d'Alessandro, Rosset & Rossi (1998) modelled the pitch listeners match to the beginning of a short f0 glide as a weighted time average of f0 over a window starting at the onset, with exponentially decreasing weights:
+
+$$
+p = \frac{\int_{0}^{t_2} e^{a(t - t_2)}\, F_0(t)\, dt}{\int_{0}^{t_2} e^{a(t - t_2)}\, dt}, \qquad t_2 = d \cdot D
+$$
+
+We use their fitted parameters for matches to the beginning of a glide (their Table III): a = −19.4 s⁻¹ and d = 0.56 for falling glides (our positive Δf, onset above the baseline) and a = −7.5 s⁻¹ and d = 0.82 for rising glides (our negative Δf). The window is scaled to the duration of the vowel (D = 250 ms), so that it can extend into the steady state that follows the perturbation. Scaling it to the glide alone would predict the same recovery for every slope duration, which contradicts both Hombert's and our data. The predicted pitch is expressed as Prec, i.e. as a proportion of the perturbation in semitones.
+
+The model was fitted to musically trained listeners matching synthetic vowels at 220 Hz with glides spanning the whole stimulus, without a preceding consonant or a following steady state. Applying it to our stimuli is an extrapolation; we therefore first check it against Hombert's data, which have the same structure as ours (slope followed by a level tone, 250 ms in total).
+
+```{r}
+#| label: wta-model
+
+# Weighted time-average (WTA) model of onset pitch, d'Alessandro et al. (1998),
+# eq. 5 with the beginning-match parameters of their Table III (parts B and D):
+# wta_pitch() and wta_prec() in discrete_helpers.R (a in 1/s; window
+# t2 = d * vowel duration; Prec in semitones).
+
+onset_label <- function(delta_f) {
+  factor(ifelse(delta_f > 0, "high onset (falling)", "low onset (rising)"),
+         levels = c("high onset (falling)", "low onset (rising)"))
+}
+
+```
+
+### Check against Hombert (1975)
+
+```{r}
+#| label: wta-hombert
+
+benchmark_hombert <- hombert |>
+  transmute(delta_f  = target,
+            delta_t  = slope_dur,
+            onset    = onset_label(target),
+            observed = val_st / target_st,   # semitones re 120 Hz
+            model    = map2_dbl(target, slope_dur, \(f, t) wta_prec(f, t, base = 120)))
+
+# calibration of the model to Hombert's (untrained) listeners, per onset direction
+calibration <- benchmark_hombert |>
+  group_by(onset) |>
+  summarise(observed = mean(observed), model = mean(model), .groups = "drop") |>
+  mutate(factor = observed / model)
+
+hombert_r    <- cor(benchmark_hombert$observed, benchmark_hombert$model)
+hombert_diff <- mean(benchmark_hombert$model - benchmark_hombert$observed)
+
+```
+
+```{r}
+#| label: fig-wta-hombert
+#| fig-cap: "Proportion of the perturbation recovered in Hombert (1975) (points) and predicted by the weighted time-average model of d'Alessandro et al. (1998) (lines), by slope duration. Panels: f0 perturbation in Hz relative to Hombert's 120 Hz baseline."
+#| fig-height: 5
+
+benchmark_hombert |>
+  ggplot(aes(x = delta_t)) +
+  geom_line(aes(y = model), colour = "#31688E", linewidth = 1) +
+  geom_point(aes(y = observed), size = 2.5) +
+  facet_wrap(~ delta_f, nrow = 2,
+             labeller = as_labeller(\(x) paste0("Δf0 = ", x, " Hz"))) +
+  scale_x_continuous(breaks = c(40, 60, 100, 150, 250)) +
+  scale_y_continuous(labels = scales::percent) +
+  labs(x = "slope duration (ms)", y = "proportion of the perturbation recovered")
+
+```
+
+```{r}
+#| label: tbl-wta-hombert
+#| tbl-cap: "Mean proportion of the perturbation recovered in Hombert (1975) and predicted by the model, by onset direction. The calibration factor (observed / model) is used to scale the model to untrained listeners below."
+
+calibration |>
+  bind_rows(benchmark_hombert |>
+              summarise(observed = mean(observed), model = mean(model)) |>
+              mutate(onset = "all conditions", factor = observed / model)) |>
+  transmute(Onset = onset,
+            `Observed (Hombert)` = scales::percent(observed, accuracy = 1),
+            Model = scales::percent(model, accuracy = 1),
+            `Calibration factor` = round(factor, 2)) |>
+  kable()
+
+```
+
+Across Hombert's `r nrow(benchmark_hombert)` conditions, the model reproduces the pattern of the observed recovery closely (r = `r round(hombert_r, 2)`): recovery increases with slope duration, and high onsets are recovered more than low onsets. It overestimates the level of recovery by `r round(hombert_diff, 2)` on average, plausibly because it was fitted to musically trained listeners. We therefore treat the model as an upper benchmark for purely auditory integration, and additionally scale it to Hombert's untrained listeners using the calibration factors in @tbl-wta-hombert.
+
+### Comparison with the pilot
+
+```{r}
+#| label: wta-pilot
+
+benchmark_pilot <- cell_means |>
+  filter(delta_f_raw != 0) |>
+  transmute(delta_f     = delta_f_raw,
+            delta_t,
+            onset       = onset_label(delta_f_raw),
+            observed    = response_f_rel_st / delta_f_raw_st,
+            observed_se = se / abs(delta_f_raw_st),
+            model       = map2_dbl(delta_f_raw, delta_t, \(f, t) wta_prec(f, t, base = 150))) |>
+  left_join(select(calibration, onset, factor), by = "onset") |>
+  mutate(calibrated = model * factor)
+
+pilot_share     <- mean(benchmark_pilot$observed) / mean(benchmark_pilot$calibrated)
+
+# mean recovery by onset direction (observed and model)
+by_onset <- benchmark_pilot |>
+  group_by(onset) |>
+  summarise(observed = mean(observed), model = mean(model), .groups = "drop")
+obs_high <- by_onset$observed[by_onset$onset == "high onset (falling)"]
+obs_low  <- by_onset$observed[by_onset$onset == "low onset (rising)"]
+pilot_share_140 <- with(filter(benchmark_pilot, delta_t == 140), mean(observed) / mean(calibrated))
+
+```
+
+```{r}
+#| label: fig-wta-pilot
+#| fig-cap: "Proportion of the perturbation recovered in the pilot (points: mean of participant means, error bars: ±1 SE) compared with the model prediction (dashed: upper benchmark for trained listeners) and the model calibrated to Hombert's untrained listeners (solid). Panels: f0 perturbation in Hz."
+#| fig-height: 5.5
+
+benchmark_pilot |>
+  pivot_longer(c(model, calibrated), names_to = "benchmark", values_to = "predicted") |>
+  mutate(benchmark = factor(benchmark, levels = c("model", "calibrated"),
+                            labels = c("model (trained listeners)",
+                                       "model calibrated to Hombert"))) |>
+  ggplot(aes(x = delta_t)) +
+  geom_hline(yintercept = 0, colour = "grey60") +
+  geom_line(aes(y = predicted, linetype = benchmark), colour = "#31688E", linewidth = 0.9) +
+  geom_pointrange(aes(y = observed, ymin = observed - observed_se, ymax = observed + observed_se),
+                  data = benchmark_pilot, size = 0.3) +
+  facet_wrap(~ delta_f, nrow = 2,
+             labeller = as_labeller(\(x) paste0("Δf0 = ", x, " Hz"))) +
+  scale_linetype_manual(values = c("dashed", "solid")) +
+  scale_x_continuous(breaks = sort(unique(benchmark_pilot$delta_t))) +
+  scale_y_continuous(labels = scales::percent) +
+  labs(x = "slope duration (ms)", y = "proportion of the perturbation recovered",
+       linetype = NULL) +
+  theme(legend.position = "bottom")
+
+```
+
+```{r}
+#| label: tbl-wta-pilot
+#| tbl-cap: "Model-predicted proportion of the perturbation recovered for every condition of the design: upper benchmark (trained listeners), with the version calibrated to Hombert's untrained listeners in parentheses."
+
+benchmark_pilot |>
+  mutate(cell = sprintf("%.0f%% (%.0f%%)", 100 * model, 100 * calibrated),
+         delta_t = paste(delta_t, "ms")) |>
+  select(`Δf0 (Hz)` = delta_f, delta_t, cell) |>
+  pivot_wider(names_from = delta_t, values_from = cell) |>
+  kable()
+
+```
+
+Across the design, the model predicts that listeners recover between `r scales::percent(min(benchmark_pilot$model), accuracy = 1)` and `r scales::percent(max(benchmark_pilot$model), accuracy = 1)` of the perturbation (calibrated: `r scales::percent(min(benchmark_pilot$calibrated), accuracy = 1)` to `r scales::percent(max(benchmark_pilot$calibrated), accuracy = 1)`). Recovery depends mainly on slope duration and on the direction of the onset, and hardly on the extent of the perturbation. The pilot follows the predicted increase with slope duration, but its level is lower: on average, pilot listeners recover `r scales::percent(pilot_share, accuracy = 1)` of the calibrated benchmark (`r scales::percent(pilot_share_140, accuracy = 1)` at 140 ms). The model predicts more recovery for high than for low onsets; in the pilot, mean recovery is `r scales::percent(obs_high, accuracy = 0.1)` for high and `r scales::percent(obs_low, accuracy = 0.1)` for low onsets. Recovery below the calibrated benchmark indicates that factors beyond auditory integration reduce the availability of the onset f0, for example compensation for the consonant.
+
+## Three-dimensional view
+
+@fig-3d shows a linear surface (`response ~ Δt × Δf0`, fitted to the `r nrow(cell_means)` cell means) together with the observed cell means. Drag to rotate.
+
+```{r}
+#| label: fig-3d
+#| fig-cap: "Linear fit of the mean pitch response (ST) as a function of slope duration (ms) and f0 perturbation (Hz). Black points: observed cell means."
+
+xmdl <- lm(response_f_rel_st ~ delta_t * delta_f_raw, data = cell_means)
+
+x_axis <- sort(unique(cell_means$delta_t))
+y_axis <- sort(unique(cell_means$delta_f_raw))
+
+grid_3d <- expand_grid(delta_f_raw = y_axis, delta_t = x_axis)
+grid_3d$pred <- predict(xmdl, newdata = grid_3d)
+
+# rows = Δf0 (y), columns = Δt (x)
+z_matrix <- matrix(grid_3d$pred, nrow = length(y_axis), ncol = length(x_axis), byrow = TRUE)
+
+x_step <- (max(x_axis) - min(x_axis)) / 20
+y_step <- (max(y_axis) - min(y_axis)) / 20
+
+threeD_plot <-
+  plot_ly(x = ~x_axis, y = ~y_axis, z = ~z_matrix,
+          type = "surface",
+          colors = "viridis",
+          showscale = FALSE,
+          contours = list(
+            x = list(show = TRUE, usecolormap = FALSE, project = list(x = TRUE),
+                     color = "rgba(255, 255, 255, 0.4)", width = 1,
+                     start = min(x_axis), end = max(x_axis), size = x_step),
+            y = list(show = TRUE, usecolormap = FALSE, project = list(y = TRUE),
+                     color = "rgba(255, 255, 255, 0.4)", width = 1,
+                     start = min(y_axis), end = max(y_axis), size = y_step)
+          )) |>
+  add_trace(data = cell_means, x = ~delta_t, y = ~delta_f_raw, z = ~response_f_rel_st,
+            type = "scatter3d", mode = "markers",
+            marker = list(size = 3, color = "black"),
+            name = "observed", inherit = FALSE) |>
+  layout(
+    scene = list(
+      xaxis = list(title = "slope duration (ms)", tickvals = x_axis, ticktext = x_axis,
+                   showgrid = TRUE),
+      yaxis = list(title = "f0 perturbation (Hz)", tickvals = y_axis, ticktext = y_axis,
+                   showgrid = TRUE),
+      zaxis = list(title = "pitch response (ST)")
+    ))
+
+threeD_plot
+
+if (!is.null(plots_dir)) {
+  saveWidget(threeD_plot, file.path(plots_dir, "3d_plot.html"), selfcontained = TRUE)
+}
+
+```
+
+## Response noise on control trials {#sec-control}
+
+Before turning to individual differences, we establish how precisely a single listener reproduces a flat target that requires no perceptual repair. This within-listener noise is the yardstick for individual effects below. (The smallest effect size of interest for between-language variation is based on the same idea but uses the model-based residual SD of each listener, which, unlike the raw SD, is not zero for listeners who always leave the slider at the midpoint; see the design analysis for RQ2.1.)
+
+```{r}
+#| label: control-sd
+
+control_sd <- xdata |>
+  filter(delta_f_raw == 0) |>
+  group_by(participantID) |>
+  summarise(sd = sd(response_f_rel_st), n = n())
+
+median_control_sd <- median(control_sd$sd, na.rm = TRUE)
+
+```
+
+```{r}
+#| label: fig-control-sd
+#| fig-cap: "Within-participant standard deviation of responses to flat control trials (points: participants). Dashed line: median."
+#| fig-height: 3.5
+
+ggplot(control_sd, aes(x = sd)) +
+  geom_density(fill = "grey70", alpha = 0.6) +
+  geom_point(y = 0, size = 3, pch = 21, colour = "white", fill = "grey30") +
+  geom_vline(xintercept = median_control_sd, lty = "dashed") +
+  labs(x = "within-participant SD on control trials (ST)", y = NULL)
+
+```
+
+The median within-participant SD on control trials is `r round(median_control_sd, 2)` ST (`r round(150 * 2^(median_control_sd / 12) - 150, 1)` Hz at 150 Hz).
+
+## Individual differences {#sec-individuals}
+
+```{r}
+#| label: participant-means
+
+xdata_agg <- xdata |>
+  group_by(delta_f_raw, delta_t, participantID) |>
+  summarise(response_f_rel_st = mean(response_f_rel_st, na.rm = TRUE), .groups = "drop")
+
+# sensitivity to the direction of the perturbation: mean response to rising
+# minus mean response to falling perturbations (ST)
+sensitivity <- xdata |>
+  filter(delta_f_raw != 0) |>
+  group_by(participantID) |>
+  summarise(sensitivity = mean(response_f_rel_st[delta_f_raw > 0]) -
+                          mean(response_f_rel_st[delta_f_raw < 0])) |>
+  arrange(desc(sensitivity))
+
+top_listeners <- head(sensitivity$participantID, 2)
+
+```
+
+```{r}
+#| label: fig-individuals-dt
+#| fig-cap: "Mean pitch response per participant for all combinations of f0 perturbation (colour, Hz) and slope duration."
+#| fig-height: 9
+
+ggplot(xdata_agg,
+       aes(x = delta_t, y = response_f_rel_st, colour = as.ordered(delta_f_raw))) +
+  geom_line(aes(group = delta_f_raw), linewidth = 0.8) +
+  scale_x_continuous(breaks = c(40, 80, 120)) +
+  scale_colour_viridis_d() +
+  facet_wrap(~ participantID, ncol = 6) +
+  labs(x = "slope duration (ms)", y = "mean pitch response (ST)",
+       colour = "f0 perturbation (Hz)") +
+  guides(colour = guide_legend(reverse = TRUE))
+
+```
+
+Most listeners show little sensitivity to the manipulation. The clearest exceptions are `r paste0("\x60", top_listeners, "\x60", collapse = " and ")`, who show the largest difference between rising and falling perturbations.
+
+The same data with slope duration as colour:
+
+```{r}
+#| label: fig-individuals-df
+#| fig-cap: "Mean pitch response per participant as a function of the f0 perturbation (Hz); colour indicates slope duration. Dashed line at 0.25 ST."
+#| fig-height: 9
+
+
+ggplot(xdata_agg,
+       aes(x = delta_f_raw, y = response_f_rel_st, colour = as.ordered(delta_t))) +
+  geom_line(aes(group = delta_t), linewidth = 0.8) +
+  scale_colour_viridis_d() +
+  facet_wrap(~ participantID, ncol = 6) +
+  labs(x = "f0 perturbation (Hz)", y = "mean pitch response (ST)",
+       colour = "slope duration (ms)") +
+  guides(colour = guide_legend(reverse = TRUE))
+
+```
+
+## Proportion of recovered f0 {#sec-recovered}
+
+To quantify individual differences with one metric, we compute the proportion of the perturbation that each response recovers (response / perturbation, both in semitones). First, across perturbation extents:
+
+```{r}
+#| label: recovered-means
+
+xagg_r <- xdata |>
+  filter(delta_f_raw != 0) |>
+  group_by(delta_f_raw, participantID) |>
+  summarise(recovered_f0_st = mean(recovered_f0_st), .groups = "drop")
+
+xagg_r_all <- xagg_r |>
+  group_by(delta_f_raw) |>
+  summarise(recovered_f0_st = mean(recovered_f0_st), .groups = "drop")
+
+xagg_r_participants <- xdata |>
+  filter(delta_f_raw != 0) |>
+  group_by(participantID, delta_t, delta_f_raw) |>
+  summarise(recovered_f0_st = mean(recovered_f0_st), .groups = "drop") |>
+  group_by(participantID) |>
+  summarise(recovered_f0_st = mean(recovered_f0_st))
+
+```
+
+```{r}
+#| label: fig-recovered
+#| fig-cap: "Proportion of recovered f0 across f0 perturbations. Grey lines: individual participants; pink line: mean of participants. Dashed lines at 0 (no recovery) and ⅓ (conventional psychoacoustic approximation after Rossi)."
+
+ggplot(xagg_r, aes(x = delta_f_raw, y = recovered_f0_st)) +
+  geom_line(aes(group = participantID), colour = "grey", alpha = 0.5) +
+  geom_line(data = xagg_r_all, colour = "#dd1c77", linewidth = 3) +
+  geom_point(data = xagg_r_all, size = 3, colour = "black") +
+  geom_point(data = xagg_r_all, size = 2, colour = "#dd1c77") +
+  geom_hline(yintercept = c(0, 1/3), lty = "dashed") +
+  scale_x_continuous(breaks = c(-40, -30, -20, -10, 10, 20, 30, 40)) +
+  scale_y_continuous(labels = scales::percent) +
+  labs(x = "f0 perturbation (Hz)", y = "recovered f0")
+
+```
+
+```{r}
+#| label: fig-recovered-individuals
+#| fig-cap: "Proportion of recovered f0 across f0 perturbations, one panel per participant (pink); all other participants in grey for reference. Dashed lines at 0 and ⅓."
+#| fig-height: 9
+
+ggplot(xagg_r, aes(x = delta_f_raw, y = recovered_f0_st)) +
+  geom_line(aes(group = participantID), colour = "#dd1c77", linewidth = 1) +
+  gghighlight(use_direct_label = FALSE,
+              unhighlighted_params = list(colour = alpha("grey85", 1), linewidth = 0.3)) +
+  geom_hline(yintercept = c(0, 1/3), lty = "dashed") +
+  facet_wrap(~ participantID, ncol = 6) +
+  scale_x_continuous(breaks = c(-40, 0, 40)) +
+  scale_y_continuous(labels = scales::percent) +
+  labs(x = "f0 perturbation (Hz)", y = "recovered f0")
+
+```
+
+The extent of the perturbation does not seem to matter much for the proportion recovered. Contrary to the literature, the mean recovered proportion is `r scales::percent(mean(xagg_r_participants$recovered_f0_st), accuracy = 0.1)` (median `r scales::percent(median(xagg_r_participants$recovered_f0_st), accuracy = 0.1)`), far below the conventional psychoacoustic approximation of ⅓ (Rossi) and below the condition-specific benchmark in @sec-benchmark.
+
+```{r}
+#| label: fig-recovered-distribution
+#| fig-cap: "Distribution of participants' mean recovered f0 across all conditions (points: individual participants). Dashed line: 0; dotted line: ⅓."
+#| fig-height: 3.5
+
+x_range <- c(-0.1, 0.4)
+n_outside <- sum(xagg_r_participants$recovered_f0_st < x_range[1] |
+                 xagg_r_participants$recovered_f0_st > x_range[2])
+
+ggplot(xagg_r_participants, aes(x = recovered_f0_st)) +
+  geom_density(fill = "#dd1c77", alpha = 0.5) +
+  geom_point(y = 0, size = 3, pch = 21, colour = "white", fill = "#dd1c77") +
+  geom_vline(xintercept = 0, lty = "dashed") +
+  geom_vline(xintercept = 1/3, lty = "dotted") +
+  scale_x_continuous(breaks = seq(-0.1, 0.4, 0.1), labels = scales::percent) +
+  coord_cartesian(xlim = x_range) +
+  labs(x = "mean recovered f0", y = NULL)
+
+```
+
+The distribution of participants' mean recovered f0 has a clear mode between 0 and 10%; `r sum(xagg_r_participants$recovered_f0_st > 0.2)` participants recover more than 20% of the perturbation. `r if (n_outside > 0) paste(n_outside, "participant(s) fall outside the plotted range.") else ""`
+
+Are these individual differences stable? Each stimulus was presented twice, so we can compute each participant's recovered f0 separately from the first and the second presentation.
+
+```{r}
+#| label: reliability
+
+# presentation identified by `block` (data cleaning); only cells in which both
+# presentations survived the exclusions are used, so that both halves contain
+# the same conditions
+split_half <- xdata |>
+  filter(delta_f_raw != 0) |>
+  mutate(presentation = ifelse(block == "first", 1, 2)) |>
+  group_by(participantID, delta_f_raw, delta_t) |>
+  filter(n_distinct(presentation) == 2) |>
+  ungroup() |>
+  group_by(participantID, presentation) |>
+  summarise(recovered_f0_st = mean(recovered_f0_st), .groups = "drop") |>
+  pivot_wider(names_from = presentation, values_from = recovered_f0_st,
+              names_prefix = "p") |>
+  filter(!is.na(p1), !is.na(p2))
+
+r_half <- cor(split_half$p1, split_half$p2)
+r_sb   <- 2 * r_half / (1 + r_half)   # Spearman-Brown correction to full length
+
+```
+
+```{r}
+#| label: fig-reliability
+#| fig-cap: "Mean recovered f0 per participant computed from the first vs. the second presentation of each stimulus. Diagonal: identity."
+#| fig-height: 4.5
+
+ggplot(split_half, aes(x = p1, y = p2)) +
+  geom_abline(lty = "dashed", colour = "grey50") +
+  geom_point(size = 3, pch = 21, colour = "white", fill = "#dd1c77") +
+  scale_x_continuous(labels = scales::percent) +
+  scale_y_continuous(labels = scales::percent) +
+  coord_equal() +
+  labs(x = "recovered f0, first presentation", y = "recovered f0, second presentation")
+
+```
+
+The correlation between presentations is r = `r round(r_half, 2)`, corresponding to a Spearman–Brown corrected reliability of `r round(r_sb, 2)` for the full set of trials. This is the upper limit on how much between-participant variance in recovered f0 any predictor in the RQ2 random forest can explain.
+
+## Direction accuracy {#sec-accuracy}
+
+Low recovered f0 can arise for two mechanistically different reasons: listeners may not hear any change at the onset, or they may hear a change but not resolve its direction. The responses allow us to separate the two. On each trial with a perturbation, a listener either reports no change (slider at the midpoint), or reports a change in the correct or the wrong direction.
+
+```{r}
+#| label: accuracy-split
+
+acc_split <- xdata |>
+  filter(delta_f_raw != 0) |>
+  group_by(participantID) |>
+  summarise(
+    n_moved         = sum(response_dir != "m"),
+    p_moved         = mean(response_dir != "m"),
+    acc_when_moved  = mean(correct[response_dir != "m"]),
+    recovered_f0_st = mean(recovered_f0_st)
+  )
+
+```
+
+```{r}
+#| label: fig-accuracy-split
+#| fig-cap: "Two components of direction judgements per participant: how often they reported any change on trials with a perturbation (x-axis), and how often that change was in the right direction (y-axis; dashed line = chance). Colour: mean recovered f0."
+#| fig-height: 4.5
+
+ggplot(acc_split, aes(x = p_moved, y = acc_when_moved, fill = recovered_f0_st)) +
+  geom_hline(yintercept = 0.5, lty = "dashed") +
+  geom_point(size = 3.5, pch = 21, colour = "white") +
+  scale_x_continuous(labels = scales::percent, limits = c(0, 1)) +
+  scale_y_continuous(labels = scales::percent, limits = c(0, 1)) +
+  scale_fill_viridis_c(labels = scales::percent) +
+  labs(x = "share of trials with a reported change",
+       y = "direction accuracy when a change was reported",
+       fill = "recovered f0")
+
+```
+
+On trials with a perturbation, participants reported a change on a median of `r scales::percent(median(acc_split$p_moved), accuracy = 1)` of trials (range `r scales::percent(min(acc_split$p_moved), accuracy = 1)`–`r scales::percent(max(acc_split$p_moved), accuracy = 1)`). When they did, they chose the correct direction on a median of `r scales::percent(median(acc_split$acc_when_moved, na.rm = TRUE), accuracy = 1)` of trials; `r sum(acc_split$acc_when_moved > 0.5, na.rm = TRUE)` of `r nrow(acc_split)` participants were above chance. Listeners in the lower right of @fig-accuracy-split often heard a change but could not resolve its direction; listeners in the upper left rarely reported a change but were accurate when they did. Low recovery in the first group reflects unresolved direction, in the second group it is consistent with normalisation of a perceived movement or with a high threshold for reporting it.
+
+# Session information {.unnumbered}
+
+::: {.callout-note collapse="true"}
+## R session
+
+```{r}
+#| label: session-info
+#| echo: false
+sessionInfo()
+```
+:::

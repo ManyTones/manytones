@@ -1,0 +1,498 @@
+---
+title: "Supplementary Material: Sample-size justification"
+author: Timo Roettger
+date: today
+format:
+  html:
+    embed-resources: true
+    toc: true
+    toc-depth: 3
+    number-sections: true
+    code-fold: true
+    code-summary: "Show code"
+    code-tools: true
+    fig-width: 8
+    fig-height: 5
+    fig-dpi: 150
+    df-print: kable
+execute:
+  echo: true
+  warning: false
+  message: false
+editor: visual
+---
+
+```{=html}
+<!--
+REVISION NOTES (search for ">>> FLAG" in the code)
+  The simulation now generates slider responses from, and analyses them with,
+  the standard model of the project: a discrete Gaussian with a residual scale
+  that varies by participant (scripts/R/discrete_helpers.R).
+  All simulation parameters (intercept, effect, variance components, residual
+  scale) are now taken jointly from one model: the full-design model M1 fitted
+  with the discrete likelihood in the model-comparison supplement (script 04).
+  The run is resumable (results are written after every fit) and can be
+  parallelised over simulated data sets.
+-->
+```
+
+```{r}
+#| label: setup
+#| include: FALSE
+
+if (!require("pacman")) install.packages("pacman")
+pacman::p_load(brms, tidyverse, posterior, patchwork, knitr, here, furrr)
+# MASS is only called as MASS::mvrnorm (loading it would mask dplyr::select)
+
+options(brms.backend = "cmdstanr")
+options(mc.cores = parallel::detectCores())
+
+theme_set(theme_minimal(base_size = 11))
+
+# global seed
+set.seed(211)
+
+# Find a project folder whether here() resolves to the repository root, to
+# 06_Analysis, or not at all (Quarto renders from the folder the .qmd is in).
+find_dir <- function(...) {
+  candidates <- c(
+    here::here("06_Analysis", ...),
+    here::here(...),
+    file.path("..", ...),
+    file.path(...)
+  )
+  hit <- candidates[dir.exists(candidates)][1]
+  if (is.na(hit)) {
+    stop("Could not find '", file.path(...), "'. here() resolves to ",
+         here::here(), ". Tried:\n", paste(candidates, collapse = "\n"))
+  }
+  normalizePath(hit)
+}
+
+data_dir  <- find_dir("data", "derived")
+model_dir <- find_dir("models")
+
+# shared helpers (slider coding, model specification, benchmark model)
+helper_dir  <- tryCatch(find_dir("scripts", "R"), error = function(e) find_dir("R"))
+helper_file <- file.path(helper_dir, "discrete_helpers.R")
+source(helper_file)
+
+```
+
+```{r}
+#| label: design-constants
+#| include: FALSE
+
+# physical size of the critical contrast (-10 vs +10 Hz) in semitones
+pert_10 <- st(160) - st(140)
+
+# decision criterion: evidence ratio for a positive difference
+criterion <- 10
+# target: proportion of simulated studies reaching the criterion
+target_power <- 0.95
+# expected participant exclusion rate (pilot: 7 of 40 participants)
+exclusion_buffer <- 0.20
+
+# simulation size
+subjects <- seq(10, 80, 10)   # participants per language
+n_sims   <- 200               # binomial 95% CI of a power estimate near 95%: about ±3 points
+rep_n    <- 2                 # presentations per stimulus
+
+# Parallelisation over simulated data sets. Each worker compiles the model once
+# and then fits its share of the data sets one after another, with the 4 chains
+# run sequentially (1 core per worker). The models are small, so running many
+# fits side by side is faster than parallelising chains.
+
+n_workers <- max(1, parallel::detectCores() - 1)
+
+```
+
+# Reading guide
+
+This document justifies the target sample size per language. It defines the target effects (@sec-targets): the pilot estimate, and three alternatives derived from Hombert (1975) and from a psychoacoustic model of onset pitch (d'Alessandro, Rosset & Rossi 1998). It takes the remaining model parameters (variance components and the participant-specific residual noise) from the pilot (@sec-nuisance), simulates slider responses for a range of sample sizes and analyses each data set with the model planned for the main study (@sec-simulation), and reports the proportion of simulated studies that reach the decision criterion (@sec-results).
+
+All effects are expressed in semitones (ST) relative to the 150 Hz baseline, or as the proportion of the perturbation that is recovered (Prec%). Code is folded by default; click "Show code" to expand.
+
+# Sample-size justification
+
+## Target effects {#sec-targets}
+
+The critical contrast is the difference in perceived pitch between a −10 Hz and a +10 Hz onset perturbation at the longest slope duration (140 ms): the smallest perturbation at the most favourable duration. Physically, the two stimuli differ by `r round(pert_10, 2)` ST at onset.
+
+The primary target effect is the pilot estimate of this contrast (@sec-nuisance). Because a pilot estimate is itself uncertain, we additionally simulate three alternative target effects, two derived from the only previous perception study of CF0 with comparable stimuli (Hombert 1975) and one from d'Alessandro et al.'s (1998) psychoacoustic model of the pitch listeners match to the beginning of a short f0 glide.
+
+```{r}
+#| label: hombert
+
+hombert <- read_csv(file.path(data_dir, "hombert.csv"))
+
+# Hombert's ±10 Hz perturbations, expressed as the proportion of the
+# perturbation recovered (Prec%). Hombert used a 120 Hz baseline and we use
+# 150 Hz, so effects are transferred via Prec% rather than in semitones.
+hombert_prec <- hombert |>
+  filter(abs(target) == 10) |>
+  dplyr::select(target, slope_dur, val_st, target_st) |>
+  pivot_wider(names_from = target, values_from = c(val_st, target_st)) |>
+  transmute(slope_dur,
+            diff_st = val_st_10 - `val_st_-10`,
+            prec = diff_st / (target_st_10 - `target_st_-10`))
+
+# closest matched condition: same perturbation (±10 Hz), closest duration to 140 ms
+hombert_match_dur <- hombert_prec$slope_dur[which.min(abs(hombert_prec$slope_dur - 140))]
+hombert_match     <- hombert_prec$prec[hombert_prec$slope_dur == hombert_match_dur]
+
+# Psychoacoustic model: weighted time-average (WTA) model of onset pitch
+# (wta_pitch() in discrete_helpers.R). Predicted difference between +10 and
+# -10 Hz at 140 ms, as a proportion of the physical contrast (Prec%).
+model_prec <- (st(wta_pitch(10, 140)) - st(wta_pitch(-10, 140))) / pert_10
+
+```
+
+```{r}
+#| label: tbl-hombert
+#| tbl-cap: "Hombert (1975), ±10 Hz perturbations: response difference (semitones re his 120 Hz baseline) and proportion of the perturbation recovered (Prec%), by slope duration."
+
+hombert_prec |>
+  mutate(`Response difference (ST)` = round(diff_st, 2),
+         `Prec%` = scales::percent(prec, accuracy = 1)) |>
+  dplyr::select(`Slope duration (ms)` = slope_dur, `Response difference (ST)`, `Prec%`) |>
+  kable()
+
+```
+
+- **Hombert, ½ and ¼.** Hombert's closest matched condition is ±10 Hz at `r hombert_match_dur` ms, in which listeners recovered `r scales::percent(hombert_match, accuracy = 1)` of the perturbation. Because this estimate comes from a single study with ten listeners, and our pilot recovered considerably less, we use half and a quarter of this effect.
+- **Psychoacoustic model.** d'Alessandro et al.'s (1998) weighted time-average model predicts the pitch listeners match to the beginning of a short f0 glide from auditory integration alone, i.e. without speech-specific compensation for coarticulation. Applied to our stimuli (see the descriptive supplement for details and a check against Hombert's data), it predicts that listeners recover `r scales::percent(model_prec, accuracy = 1)` of the critical contrast. This model was fitted to musically trained listeners and overestimates the recovery of Hombert's untrained listeners, so it is the most optimistic of the target effects.
+
+```{r}
+#| label: targets
+
+targets <- tibble(
+  scenario = c("Pilot", "Hombert ½", "Hombert ¼", "Psychoacoustic model"),
+  source   = c("pilot estimate (posterior draws)",
+               paste0("½ × Hombert, ±10 Hz at ", hombert_match_dur, " ms"),
+               paste0("¼ × Hombert, ±10 Hz at ", hombert_match_dur, " ms"),
+               "WTA model of onset pitch (d'Alessandro et al. 1998)"),
+  prec     = c(NA, hombert_match / 2, hombert_match / 4, model_prec)
+) |>
+  mutate(beta = prec * pert_10,   # difference -10 vs +10 Hz in ST; NA = drawn from the pilot posterior
+         scenario = factor(scenario, levels = scenario))
+
+```
+
+## Nuisance parameters from the pilot {#sec-nuisance}
+
+The pilot provides the primary target effect as well as the parameters that are used in all scenarios: the mean percept in the two critical cells, the between-participant variation in this mean and in the effect (and their correlation), and the participant-specific residual noise (its typical size and its variation between participants).
+
+All parameters are taken from the full-design model M1 (monotonic Δf0 × monotonic Δt, the pre-registered starting model) fitted with the discrete likelihood in the model-comparison supplement. Compared with a model of the two critical cells only, this model uses about 30 times as many responses per participant, so the variance components and in particular the participant-specific residual scales are much better identified. For each posterior draw, we simulate 1,000 new participants from the fitted random-effect distribution, predict their mean percept in both cells, and compute the implied cell mean, effect, between-participant SDs and correlation. The residual-scale parameters come from the same draw, so that each simulated data set uses one joint draw from the pilot posterior.
+
+```{r}
+#| label: parameter-extraction
+# >>> FLAG: requires the discrete fit of M1 from script 04 (file below). Render
+# script 04 first.
+
+full_file <- file.path(model_dir, "Q1_M1_discrete.rds")
+if (!file.exists(full_file)) {
+  stop("Model file ", full_file, " not found. Render 04_model_comparison_supplement.qmd first.")
+}
+xmdl_full <- readRDS(full_file)
+
+# joint posterior draws of all simulation parameters
+# (critical_contrast_draws() in discrete_helpers.R: 1000 new participants per
+# draw, 2000 draws)
+par_draws <- critical_contrast_draws(xmdl_full, n_new = 1000, n_draws = 2000)
+
+```
+
+```{r}
+#| label: tbl-nuisance
+#| tbl-cap: "Posterior medians and 95% intervals of the pilot parameters used in the simulation."
+
+par_draws |>
+  mutate(sigma_typical = exp(log_sigma), .after = log_sigma) |>
+  pivot_longer(everything(), names_to = "parameter") |>
+  group_by(parameter) |>
+  summarise(median = median(value),
+            lower = quantile(value, 0.025),
+            upper = quantile(value, 0.975)) |>
+  mutate(parameter = recode(parameter,
+                            intercept     = "Mean percept of the two cells (ST)",
+                            beta_pilot    = "Effect −10 vs +10 Hz (ST; Pilot scenario)",
+                            ran_int       = "SD of participant intercepts (ST)",
+                            ran_slope     = "SD of participant effects (ST)",
+                            ran_cor       = "Intercept–effect correlation",
+                            log_sigma     = "log residual SD of a typical participant",
+                            sigma_typical = "Residual SD of a typical participant (ST)",
+                            sd_log_sigma  = "Between-participant SD of log residual SD"),
+         across(where(is.numeric), \(x) round(x, 3))) |>
+  kable()
+
+pilot_prec <- median(par_draws$beta_pilot) / pert_10
+
+```
+
+The pilot estimate corresponds to a Prec% of `r scales::percent(pilot_prec, accuracy = 1)`. @tbl-targets summarises all target effects.
+
+```{r}
+#| label: tbl-targets
+#| tbl-cap: "Target effects for the critical contrast (−10 vs +10 Hz at 140 ms), as the proportion of the perturbation recovered (Prec%) and as the difference between conditions in semitones."
+
+targets |>
+  mutate(prec = ifelse(scenario == "Pilot", pilot_prec, prec),
+         beta = ifelse(scenario == "Pilot", median(par_draws$beta_pilot), beta)) |>
+  transmute(Scenario = scenario, Source = source,
+            `Prec%` = scales::percent(prec, accuracy = 1),
+            `Difference (ST)` = round(beta, 2)) |>
+  kable()
+
+```
+
+For the pilot scenario, each simulated data set uses a posterior draw of the effect (jointly with the other parameters); the table shows the posterior median.
+
+## Simulation {#sec-simulation}
+
+**Data generation.** For each target effect and each sample size (`r min(subjects)`–`r max(subjects)` participants per language, in steps of `r diff(subjects)[1]`), we simulate `r n_sims` data sets of the critical contrast with `r rep_n` presentations per stimulus. Each simulated participant receives a random intercept and effect (correlated as in the pilot) and a residual SD drawn from the pilot's distribution of participant residual SDs. A continuous percept is drawn for every trial and recorded as the nearest slider position (5 Hz steps, 100–200 Hz), exactly as the slider would record it. The simulated data therefore reproduce the discreteness of the responses, the share of midpoint responses and the differences between consistent and noisy participants.
+
+**Analysis.** Each simulated data set is analysed with the model planned for the main study: the discrete Gaussian with a residual scale by participant, by-participant random intercepts and slopes, and the priors of the pilot model (script 02). We compute the evidence ratio for a positive difference, i.e. the posterior probability of a positive difference divided by that of a negative difference (`brms::hypothesis()`). A simulated study counts as successful if the evidence ratio exceeds `r criterion`.
+
+```{r}
+#| label: simulate-data-function
+
+# sim_slider_data() in discrete_helpers.R generates the data: participant
+# effects and residual SDs drawn from the pilot distributions, a continuous
+# percept per trial, recorded as the nearest slider position.
+
+# parameters at the posterior median, for checks and for compiling the model
+pars_median <- par_draws |> summarise(across(everything(), median))
+
+sim_median <- function(subj_n, b1 = pars_median$beta_pilot) {
+  sim_slider_data(subj_n = subj_n, rep_n = rep_n, b0 = pars_median$intercept, b1 = b1,
+                  u0_sd = pars_median$ran_int, u1_sd = pars_median$ran_slope,
+                  r01 = pars_median$ran_cor, log_sigma = pars_median$log_sigma,
+                  sd_log_sigma = pars_median$sd_log_sigma)
+}
+
+```
+
+```{r}
+#| label: fig-sim-check
+#| fig-cap: "Check of the data generation: share of responses at each slider position in the two critical cells, observed in the pilot (grey bars) and in one simulated data set with 200 participants at the posterior median of the pilot parameters (points). Square-root scale."
+#| fig-height: 3.5
+
+pilot_crit <- read_csv(file.path(data_dir, "data_after_exclusion.csv")) |>
+  filter(delta_t == 140, delta_f_raw %in% c(-10, 10), !is.na(response_f_rel_st))
+
+set.seed(1)
+sim_check <- sim_median(200)
+
+tibble(hz = slider_hz,
+       Pilot = position_share(pilot_crit$response_f_rel_st),
+       Simulated = position_share(sim_check$response_f_rel_st)) |>
+  ggplot(aes(x = hz)) +
+  geom_col(aes(y = Pilot), fill = "grey80", width = 4) +
+  geom_point(aes(y = Simulated), colour = "#B12A90", size = 2) +
+  scale_x_continuous(breaks = seq(100, 200, 20)) +
+  scale_y_sqrt(labels = scales::percent) +
+  labs(x = "slider position (Hz)", y = "share of responses")
+
+```
+
+The simulated data set has `r scales::percent(mean(sim_check$response_f == 150), accuracy = 1)` midpoint responses, compared with `r scales::percent(mean(pilot_crit$response_f == 150), accuracy = 1)` in the pilot's critical cells.
+
+```{r}
+#| label: run-simulation
+#| results: hide
+# >>> FLAG: the run takes a long time (the bookkeeping table below reports the
+# time per fit). Results are appended to one file per worker after every fit; if
+# the run is interrupted, rendering again continues with the data sets that are
+# still missing. Delete the results folder to start from scratch, e.g. after
+# changing the parameters, priors or the simulation grid.
+
+# analysis model and priors (sim_formula(), sim_priors() in discrete_helpers.R):
+# mean-structure priors as in the pilot model (script 02), residual scale as in
+# all other scripts
+formula_sim <- sim_formula()
+priors_sim  <- sim_priors()
+
+results_dir <- file.path(data_dir, "sample_size_simulation_discrete")
+dir.create(results_dir, showWarnings = FALSE)
+
+# the full simulation grid; each row has its own seed
+sim_grid <- crossing(targets |> mutate(scenario = as.character(scenario)) |>
+                       dplyr::select(scenario, beta),
+                     subj_n = subjects,
+                     sim = seq_len(n_sims)) |>
+  mutate(seed = 1000 + row_number())
+
+read_results <- function() {
+  files <- list.files(results_dir, pattern = "\\.csv$", full.names = TRUE)
+  if (length(files) == 0) return(tibble(seed = integer()))
+  map_dfr(files, read_csv, show_col_types = FALSE)
+}
+
+# one simulated study: draw parameters, simulate, fit, test
+run_one <- function(template, scenario, beta, subj_n, sim, seed) {
+  set.seed(seed)
+  pd <- par_draws[sample(nrow(par_draws), 1), ]
+  # pilot scenario: effect drawn jointly with the other parameters
+  b1  <- if (is.na(beta)) pd$beta_pilot else beta
+  dat <- sim_slider_data(subj_n = subj_n, rep_n = rep_n, b0 = pd$intercept, b1 = b1,
+                         u0_sd = pd$ran_int, u1_sd = pd$ran_slope, r01 = pd$ran_cor,
+                         log_sigma = pd$log_sigma, sd_log_sigma = pd$sd_log_sigma)
+  t0  <- Sys.time()
+  fit <- update(template, newdata = dat, recompile = FALSE,
+                chains = 4, cores = 1, iter = 4000, warmup = 2000, init = 0,
+                control = list(adapt_delta = 0.9),
+                seed = seed, refresh = 0)
+  secs <- as.numeric(difftime(Sys.time(), t0, units = "secs"))
+  h  <- hypothesis(fit, "delta_f1 > 0")$hypothesis
+  np <- nuts_params(fit)
+  tibble(scenario, beta = b1, subj_n, sim, seed,
+         estimate   = h$Estimate,
+         est_error  = h$Est.Error,
+         evid_ratio = h$Evid.Ratio,
+         post_prob  = h$Post.Prob,
+         n_draws    = ndraws(fit),
+         divergent  = sum(np$Value[np$Parameter == "divergent__"]),
+         max_rhat   = max(rhat(fit), na.rm = TRUE),
+         seconds    = secs)
+}
+
+# one worker: compile the model once, then work through its share of the grid
+run_chunk <- function(tasks, chunk_id) {
+  source(helper_file)   # helpers in the worker's session
+  template <- brms::brm(formula_sim, data = sim_median(20), family = gaussian(),
+                        prior = priors_sim, backend = "cmdstanr",
+                        chains = 1, iter = 200, init = 0, refresh = 0, seed = 1)
+  out_file <- file.path(results_dir, paste0("chunk_", chunk_id, "_",
+                                            format(Sys.time(), "%Y%m%d%H%M%S"), ".csv"))
+  for (i in seq_len(nrow(tasks))) {
+    res <- do.call(run_one, c(list(template = template), as.list(tasks[i, ])))
+    readr::write_csv(res, out_file, append = file.exists(out_file))
+  }
+  invisible(NULL)
+}
+
+done  <- read_results()
+todo  <- anti_join(sim_grid, done |> dplyr::select(seed), by = "seed")
+
+if (nrow(todo) > 0) {
+  # spread the remaining tasks evenly over the workers (shuffled, so that slow
+  # large-N fits do not all end up with the same worker)
+  set.seed(42)
+  todo   <- todo[sample(nrow(todo)), ]
+  chunks <- split(todo, rep_len(seq_len(n_workers), nrow(todo)))
+
+  if (n_workers > 1) {
+    future::plan(future::multisession, workers = n_workers)
+    furrr::future_iwalk(chunks, \(tasks, k) run_chunk(tasks, k),
+                        .options = furrr::furrr_options(seed = TRUE,
+                                                        packages = c("brms", "tidyverse")))
+    future::plan(future::sequential)
+  } else {
+    iwalk(chunks, \(tasks, k) run_chunk(tasks, k))
+  }
+}
+
+sim_results <- read_results() |>
+  semi_join(sim_grid, by = c("scenario", "subj_n", "sim", "seed")) |>
+  distinct(seed, .keep_all = TRUE) |>
+  mutate(scenario = factor(scenario, levels = levels(targets$scenario)))
+
+```
+
+```{r}
+#| label: tbl-sim-diagnostics
+#| tbl-cap: "Simulation bookkeeping: completed fits, fitting time and sampling problems."
+
+sim_results |>
+  summarise(`Completed fits` = paste(n(), "of", nrow(sim_grid)),
+            `Median seconds per fit` = round(median(seconds), 1),
+            `Total fitting time (hours, summed over workers)` = round(sum(seconds) / 3600, 1),
+            `Fits with divergent transitions` = sum(divergent > 0),
+            `Fits with max R̂ > 1.01` = sum(max_rhat > 1.01)) |>
+  pivot_longer(everything(), names_to = "Item", values_to = "Value",
+               values_transform = as.character) |>
+  kable(col.names = c("", "Value"))
+
+```
+
+## Results {#sec-results}
+
+```{r}
+#| label: power
+
+power_tbl <- sim_results |>
+  # an infinite ratio means all draws were positive; cap at the number of draws
+  mutate(evid_ratio_capped = pmin(evid_ratio, n_draws)) |>
+  group_by(scenario, subj_n) |>
+  summarise(
+    n_sims    = n(),
+    hits      = sum(evid_ratio > criterion),
+    power     = hits / n_sims,
+    lower     = binom.test(hits, n_sims)$conf.int[1],
+    upper     = binom.test(hits, n_sims)$conf.int[2],
+    median_er = median(evid_ratio_capped),
+    q05_er    = quantile(evid_ratio_capped, 0.05),
+    .groups = "drop"
+  )
+
+required_n <- power_tbl |>
+  filter(power >= target_power) |>
+  group_by(scenario) |>
+  slice_min(subj_n, n = 1) |>
+  ungroup() |>
+  mutate(recruit = ceiling(subj_n / (1 - exclusion_buffer)))
+
+```
+
+```{r}
+#| label: fig-power
+#| fig-cap: !expr 'paste0("Proportion of simulated studies in which the evidence ratio for a positive difference exceeds ", criterion, ", by number of participants per language and target effect. Error bars: 95% binomial confidence intervals; dashed line: target of ", target_power * 100, "%.")'
+#| fig-height: 4
+
+ggplot(power_tbl, aes(x = subj_n, y = power, colour = scenario)) +
+  geom_hline(yintercept = target_power, lty = "dashed") +
+  geom_line(linewidth = 1) +
+  geom_pointrange(aes(ymin = lower, ymax = upper), size = 0.3) +
+  scale_x_continuous(breaks = subjects) +
+  scale_y_continuous(labels = scales::percent, limits = c(0, 1)) +
+  scale_colour_manual(values = c("#dd1c77", "#E69F00", "#F6C85F", "#31688E")) +
+  labs(x = "\nparticipants per language",
+       y = paste0("simulations with evidence ratio > ", criterion),
+       colour = NULL) +
+  theme(legend.position = "inside", legend.position.inside = c(0.8, 0.2))
+
+```
+
+```{r}
+#| label: tbl-required-n
+#| tbl-cap: !expr paste0("Smallest simulated sample size per language at which at least ", target_power * 100, "% of simulated studies reach an evidence ratio above ", criterion, ", and the number to recruit given a ", exclusion_buffer * 100, "% exclusion buffer.")
+
+targets |>
+  mutate(prec = ifelse(scenario == "Pilot", pilot_prec, prec),
+         beta = ifelse(scenario == "Pilot", median(par_draws$beta_pilot), beta)) |>
+  dplyr::select(scenario, prec, beta) |>
+  left_join(required_n |> dplyr::select(scenario, subj_n, power, recruit), by = "scenario") |>
+  transmute(Scenario = scenario,
+            `Prec%` = scales::percent(prec, accuracy = 1),
+            `Difference (ST)` = round(beta, 2),
+            `Participants needed` = subj_n,
+            `Power at that N` = scales::percent(power, accuracy = 1),
+            `Participants to recruit` = recruit) |>
+  kable()
+
+```
+
+Scenarios without an entry did not reach the target within the simulated range; extend `subjects` upwards.
+
+# Session information {.unnumbered}
+
+::: {.callout-note collapse="true"}
+## R session
+
+```{r}
+#| label: session-info
+#| echo: false
+sessionInfo()
+```
+:::
