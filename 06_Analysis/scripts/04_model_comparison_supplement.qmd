@@ -94,13 +94,17 @@ This document accompanies the analysis of RQ1 (how recovered pitch, Prec, depend
 1.  the data, design and the measurement model for slider responses (@sec-data),
 2.  the prior specification (@sec-priors),
 3.  the four candidate models and their convergence (@sec-models),
-4.  model comparison by leave-one-out cross-validation (@sec-loo),
+4.  model comparison by leave-one-out cross-validation, with diagnostics and remediation (@sec-loo),
 5.  the participant-specific residual scales (@sec-sigma),
-6.  posterior predictive checks: whether each model can reproduce the observed data (@sec-ppc),
+6.  model validation: posterior predictive and residual checks of whether each model can reproduce the observed data (@sec-ppc),
 7.  model predictions compared with the observed data, in semitones and as proportion of recovered pitch (Prec%) (@sec-predictions),
 8.  the directional hypothesis tests (@sec-hypotheses),
-9.  a sensitivity analysis with flat and very wide priors (@sec-prior-sensitivity), and
-10. participant-level estimates passed on to the RQ2 random-forest analysis (@sec-participants).
+9.  a sensitivity analysis with flat and very wide priors (@sec-prior-sensitivity),
+10. a sensitivity analysis of the likelihood and residual scale: the standard model against a continuous Gaussian model and a discrete Gaussian model with a common residual scale, with the pre-registered rule for falling back on a simpler model (@sec-likelihood-sensitivity),
+11. the size of the misfit over slider positions that informs the decision on the cumulative probit fallback (@sec-fallback), and
+12. participant-level estimates passed on to the RQ2 random-forest analysis (@sec-participants).
+
+All models are fitted under the convergence protocol described in @sec-protocol.
 
 A comparison with the continuous Student-t likelihood used in earlier drafts, for the critical contrast (−10 vs +10 Hz at 140 ms), is reported in the supplement on the pilot estimate. All responses are expressed in semitones relative to the 150 Hz baseline. Code is folded by default; click "Show code" to expand.
 
@@ -309,21 +313,137 @@ model_priors <- map(mean_priors, discrete_priors)
 
 ```
 
+## Convergence protocol {#sec-protocol}
+
+If sampling yields divergent transitions or inadequate convergence diagnostics (e.g., R̂ \> 1.01), we will first increase the target acceptance rate (`adapt_delta`) to take smaller step sizes during warmup and sampling. If this is not sufficient, we will reduce the scale of our regularising priors for the standard deviations of the random effects in 10% increments, and report results for the weakest regularising prior (largest prior scale) for which convergence could be achieved. In the unlikely case that these steps are insufficient, we will reduce the random-effect structure by iteratively removing higher-order terms, progressing from the most complex to simpler terms. Low effective sample sizes (bulk or tail ESS \< 1000) will be addressed through a larger number of post-warmup iterations. All steps taken to achieve convergence will be reported.
+
+The protocol is implemented in `fit_with_protocol()` below and applied to every model in this supplement:
+
+1.  **Target acceptance rate.** The model is fitted with `adapt_delta` = `r paste(c(0.9, 0.95, 0.99), collapse = ", ")` in turn, stopping at the first value with R̂ \< 1.01 for all parameters and no divergent transitions.
+2.  **Priors for the random-effect SDs.** If step 1 fails at the highest `adapt_delta`, the scales of the priors for the by-participant SDs of the mean structure are multiplied by 0.9, 0.8, … (up to 0.5), stopping at the first (i.e. weakest) scale that converges.
+3.  **Random-effect structure.** If step 2 fails, the script stops with a message; terms are then removed by hand, from the highest-order term downwards, and the change is reported here.
+4.  **Effective sample size.** Once sampling has converged, the number of post-warmup iterations is doubled (up to twice) until bulk and tail ESS are at least 1000 for the parameters inference rests on: population-level effects, random-effect SDs and correlations, and the residual-scale parameters. (Participant-level random effects are not included; R̂ and divergences are checked for all parameters.)
+
+Every attempt is cached under its own file name and listed in @tbl-convergence-log.
+
+```{r}
+#| label: convergence-protocol
+
+protocol <- list(adapt_deltas      = c(0.9, 0.95, 0.99),
+                 prior_scale_steps = seq(0.9, 0.5, by = -0.1),
+                 max_doublings     = 2,
+                 ess_min           = 1000,
+                 max_treedepth     = 12)
+
+# multiply the scale of the priors for the random-effect SDs of the mean
+# structure, e.g. "cauchy(0, 0.25)" -> "cauchy(0, 0.225)" for f = 0.9
+scale_sd_priors <- function(p, f) {
+  idx <- p$class == "sd" & p$dpar == ""
+  p$prior[idx] <- vapply(p$prior[idx], function(x) {
+    m <- regmatches(x, regexec("^(\\w+)\\(\\s*([^,]+),\\s*([^,\\)]+)\\)$", x))[[1]]
+    if (length(m) == 0) stop("Cannot rescale prior '", x, "': expected the form dist(location, scale).")
+    sprintf("%s(%s, %s)", m[2], m[3], signif(as.numeric(m[4]) * f, 3))
+  }, character(1))
+  p
+}
+
+# ESS criterion (step 4) is applied to the parameters that inference rests on:
+# population-level effects (incl. monotonic simplexes), random-effect SDs and
+# correlations, and residual-scale parameters. Participant-level random
+# effects (r_*) are excluded: with ~120 responses per participant they rarely
+# reach 1000 effective draws, and including them makes step 4 refit every
+# model. R-hat and divergences are still checked over all parameters.
+ess_key_pattern <- "^b_|^bsp_|^simo_|^sd_|^cor_|^sigma$"
+
+# convergence status of a fit against the protocol's criteria
+conv_status <- function(fit) {
+  d <- conv_diag(fit, max_treedepth = protocol$max_treedepth)
+  key <- variables(fit)
+  key <- key[grepl(ess_key_pattern, key)]
+  ek  <- summarise_draws(as_draws_df(fit, variable = key), "ess_bulk", "ess_tail")
+  d |>
+    mutate(`min ESS (key parameters)` = min(c(ek$ess_bulk, ek$ess_tail), na.rm = TRUE),
+           sampling_ok = `max R̂` < 1.01 & `divergent transitions` == 0,
+           ess_ok      = `min ESS (key parameters)` >= protocol$ess_min,
+           .before = 1)
+}
+
+#' Fit a model under the convergence protocol.
+#' Returns the final fit, the log of all attempts and the settings used.
+#' @param allow_prior_steps FALSE for the prior-sensitivity fits, whose purpose
+#'   is to use wide priors
+fit_with_protocol <- function(formula, prior, file_name, allow_prior_steps = TRUE,
+                              add_loo = TRUE) {
+  log <- list()
+  attempt <- function(step, setting, fn, prior_used, adapt_delta, iter, warmup = 2000) {
+    fit <- fit_discrete(formula, data = xdata, prior = prior_used, file_name = fn,
+                        model_dir = model_dir, threads = threads_per_chain, add_loo = add_loo,
+                        iter = iter, warmup = warmup,
+                        control = list(adapt_delta = adapt_delta,
+                                       max_treedepth = protocol$max_treedepth))
+    st <- conv_status(fit)
+    log[[length(log) + 1]] <<- tibble(step = step, setting = setting, file = fn) |> bind_cols(st)
+    list(fit = fit, status = st, file = fn)
+  }
+
+  # step 1: target acceptance rate
+  for (ad in protocol$adapt_deltas) {
+    fn  <- if (ad == protocol$adapt_deltas[1]) file_name else paste0(file_name, "_ad", ad * 100)
+    res <- attempt("1: target acceptance rate", paste0("adapt_delta = ", ad), fn, prior, ad, 4000)
+    if (res$status$sampling_ok) break
+  }
+  prior_used <- prior
+  iter       <- 4000
+
+  # step 2: weaker-to-stronger regularisation of the random-effect SDs
+  if (!res$status$sampling_ok && allow_prior_steps) {
+    for (f in protocol$prior_scale_steps) {
+      prior_used <- scale_sd_priors(prior, f)
+      fn  <- paste0(file_name, "_ad", ad * 100, "_sd", round(f * 100))
+      res <- attempt("2: random-effect SD priors", paste0("prior scales × ", f), fn,
+                     prior_used, ad, iter)
+      if (res$status$sampling_ok) break
+    }
+  }
+
+  # step 3: reduce the random-effect structure (by hand)
+  if (!res$status$sampling_ok) {
+    stop("Model '", file_name, "' did not converge after steps 1",
+         if (allow_prior_steps) " and 2", " of the convergence protocol. ",
+         "Reduce the random-effect structure (step 3) and report the change.")
+  }
+
+  # step 4: more post-warmup iterations for low ESS
+  n_doubled <- 0
+  base_fn   <- res$file
+  while (!res$status$ess_ok && n_doubled < protocol$max_doublings) {
+    n_doubled <- n_doubled + 1
+    iter <- 2000 + (iter - 2000) * 2
+    fn   <- paste0(base_fn, "_iter", iter)
+    res  <- attempt("4: post-warmup iterations", paste0(iter - 2000, " per chain"), fn,
+                    prior_used, ad, iter)
+  }
+
+  list(fit = res$fit, log = bind_rows(log), file = res$file,
+       settings = tibble(adapt_delta = ad, prior_used_scaled = !identical(prior_used, prior),
+                         post_warmup = iter - 2000, ess_ok = res$status$ess_ok))
+}
+
+```
+
 ```{r}
 #| label: fit-models
 #| results: hide
-# NOTE: if many observations have Pareto k > 0.7 (participant-specific sigma
-# can make single responses influential), use
-# add_criterion(fit, "loo", moment_match = TRUE, overwrite = TRUE);
-# save_pars(all = TRUE) is set for this.
+# save_pars(all = TRUE) is set in fit_discrete(), as required for moment
+# matching in LOO (@sec-loo).
 
 # Fits are cached in model_dir (refitted only if data, formula or priors
 # change); wall-clock time is stored next to each fit. LOO is stored inside
 # the model files after the first run. See fit_discrete() in discrete_helpers.R.
-models <- imap(mean_formulas, \(f, m)
-  fit_discrete(f, data = xdata, prior = model_priors[[m]],
-               file_name = paste0("Q1_", m, "_discrete"), model_dir = model_dir,
-               threads = threads_per_chain))
+model_runs <- imap(mean_formulas, \(f, m)
+  fit_with_protocol(f, model_priors[[m]], file_name = paste0("Q1_", m, "_discrete")))
+
+models <- map(model_runs, "fit")
 
 model_info <- tibble(
   model      = c("M1", "M2", "M3", "M4"),
@@ -351,18 +471,48 @@ model_info |>
 
 ```{r}
 #| label: tbl-convergence
-#| tbl-cap: "Sampling diagnostics and fitting time (4 chains, 2000 post-warmup draws each). R̂ should be < 1.01, bulk and tail ESS > 400, there should be no divergent transitions, and E-BFMI should be > 0.3. Wall-clock time includes compilation."
+#| tbl-cap: "Sampling diagnostics and fitting time of the final fit of each model (4 chains). R̂ should be < 1.01 for all parameters and there should be no divergent transitions; bulk and tail ESS should be ≥ 1000 for the key parameters (population-level effects, random-effect SDs and correlations, residual-scale parameters); E-BFMI should be > 0.3. Min bulk/tail ESS over all parameters, including participant-level effects, is shown for information. Wall-clock time includes compilation."
 
-imap_dfr(models, \(fit, m) conv_diag(fit) |>
-           mutate(`wall-clock (min)` = read_fit_time(paste0("Q1_", m, "_discrete"), model_dir)),
-         .id = "model") |>
-  mutate(Model = model_labels[model],
-         `max R̂` = round(`max R̂`, 3),
-         `min E-BFMI` = round(`min E-BFMI`, 2),
-         across(c(`min bulk ESS`, `min tail ESS`, `mean steps per iteration`), round),
-         across(c(`warmup (min)`, `sampling (min)`, `wall-clock (min)`), \(x) round(x, 1))) |>
-  select(Model, everything(), -model) |>
-  kable()
+final_diag <- function(runs) {
+  imap_dfr(runs, \(r, m) conv_status(r$fit) |>
+             mutate(`post-warmup draws per chain` = r$settings$post_warmup,
+                    adapt_delta = r$settings$adapt_delta,
+                    `SD priors rescaled` = r$settings$prior_used_scaled,
+                    `wall-clock (min)` = read_fit_time(r$file, model_dir)),
+           .id = "model")
+}
+
+format_diag <- function(d, labels) {
+  d |>
+    mutate(Model = labels[model],
+           Converged = ifelse(sampling_ok & ess_ok, "yes", "no"),
+           `max R̂` = round(`max R̂`, 3),
+           `min E-BFMI` = round(`min E-BFMI`, 2),
+           across(c(`min ESS (key parameters)`, `min bulk ESS`, `min tail ESS`,
+                    `mean steps per iteration`), round),
+           across(c(`warmup (min)`, `sampling (min)`, `wall-clock (min)`), \(x) round(x, 1))) |>
+    select(Model, Converged, everything(), -model, -sampling_ok, -ess_ok)
+}
+
+format_diag(final_diag(model_runs), model_labels) |> kable()
+
+```
+
+```{r}
+#| label: tbl-convergence-log
+#| tbl-cap: "Convergence log: every attempt made under the convergence protocol, in order. A model that converged at the first attempt has a single row."
+
+format_log <- function(runs, labels) {
+  imap_dfr(runs, \(r, m) r$log |> mutate(model = m)) |>
+    transmute(Model = labels[model], Step = step, Setting = setting,
+              `max R̂` = round(`max R̂`, 3),
+              `divergent transitions`,
+              `min ESS (key parameters)` = round(`min ESS (key parameters)`),
+              `Criteria met` = ifelse(sampling_ok & ess_ok, "yes",
+                                      ifelse(sampling_ok, "sampling only", "no")))
+}
+
+format_log(model_runs, model_labels) |> kable()
 
 ```
 
@@ -439,28 +589,162 @@ for (m in names(models)) {
 
 Models are compared by approximate leave-one-out cross-validation (PSIS-LOO). Because all candidate models share the same discrete likelihood, their expected log predictive densities (ELPD) are log probabilities of the observed slider positions and directly comparable. Following the pre-registered rule, a model is considered to fit credibly better than another if the difference in ELPD exceeds 3 standard errors (decisively better: 5 SE; differences in LOOIC = −2 × ELPD give identical ratios). If the best model does not outperform a simpler model by this margin, the simpler model is retained.
 
+**Diagnostics for model comparison and remediation.** If standard diagnostics for LOO-CV indicate unreliable importance weights (specifically, Pareto k̂ \> 0.7 for any observation), we will first apply moment matching. If problematic Pareto k̂ values persist for any candidate model, we will compare all candidate models by 10-fold cross-validation instead, with folds defined by observation (each fold leaves out about 10% of every participant's responses, stratified by participant), to obtain stable predictive accuracy estimates. All diagnostic issues and fallback procedures will be transparently reported (@tbl-loo-diagnostics).
+
+The 10-fold cross-validation is run by a separate script, `04b_kfold_cv.R`. It refits each candidate model on nine folds and scores the held-out fold (the log probability of the observed slider positions), using the same fold assignment for all models. Folds are fitted in parallel and saved as they finish, so the script can run on a server and resume after an interruption. This supplement only reads the saved results.
+
+```{r}
+#| label: loo-remediation
+#| results: hide
+
+k_thr <- 0.7
+K     <- 10
+
+n_bad <- function(l) sum(l$diagnostics$pareto_k > k_thr)
+
+# PSIS-LOO with moment matching. The result is cached next to each model file
+# and reused as long as the model file has not changed.
+remediate_loo <- function(fit, file_name) {
+  model_file <- file.path(model_dir, paste0(file_name, ".rds"))
+  cache_file <- file.path(model_dir, paste0(file_name, "_loo_remediation.rds"))
+  if (file.exists(cache_file) && file.mtime(cache_file) > file.mtime(model_file)) {
+    return(readRDS(cache_file))
+  }
+  l <- fit$criteria$loo
+  steps <- "PSIS-LOO"
+  bad_initial <- n_bad(l)
+
+  # Fits made with the cmdstanr backend and loaded from file must be
+  # recompiled (with rstan) to evaluate the log density, hence recompile = TRUE
+  # (needs rstan and a C++ toolchain; about a minute per model).
+  if (n_bad(l) > 0) {
+    mm <- tryCatch(loo(fit, moment_match = TRUE,
+                       moment_match_args = list(recompile = TRUE)),
+                   error = function(e) e)
+    if (inherits(mm, "error")) {
+      steps <- c(steps, paste0("moment matching failed (", conditionMessage(mm), ")"))
+    } else {
+      l <- mm
+      steps <- c(steps, "moment matching")
+    }
+  }
+  res <- list(loo = l, steps = paste(steps, collapse = " → "),
+              bad_initial = bad_initial, bad_final = n_bad(l),
+              needs_kfold = n_bad(l) > 0)
+  saveRDS(res, cache_file)
+  res
+}
+
+loo_rem <- imap(model_runs, \(r, m) remediate_loo(r$fit, r$file))
+
+# use the remediated LOO everywhere downstream
+for (m in names(models)) models[[m]]$criteria$loo <- loo_rem[[m]]$loo
+
+# manifest for 04b_kfold_cv.R: the final fit of each candidate model and the
+# sampler settings it converged with
+cv_manifest <- imap_dfr(model_runs, \(r, m)
+  tibble(model = m, file = r$file, adapt_delta = r$settings$adapt_delta,
+         warmup = 2000, iter = 2000 + r$settings$post_warmup))
+saveRDS(cv_manifest, file.path(model_dir, "Q1_cv_manifest.rds"))
+
+use_kfold <- any(map_lgl(loo_rem, "needs_kfold"))
+
+# read the saved fold results; NULL if any fold is missing or older than its model
+read_kfold <- function(manifest) {
+  kfold_dir <- file.path(model_dir, "kfold")
+  out <- list()
+  for (i in seq_len(nrow(manifest))) {
+    f <- manifest$file[i]
+    model_time <- file.mtime(file.path(model_dir, paste0(f, ".rds")))
+    fold_files <- file.path(kfold_dir, sprintf("%s_fold%02d.rds", f, seq_len(K)))
+    if (!all(file.exists(fold_files)) || any(file.mtime(fold_files) < model_time)) return(NULL)
+    folds <- map(fold_files, readRDS)
+    elpd_i <- numeric(nrow(xdata))
+    for (fd in folds) elpd_i[fd$idx] <- fd$elpd_i
+    out[[manifest$model[i]]] <- list(
+      elpd_i = elpd_i, pareto_k = rep(0, length(elpd_i)),
+      diag = map_dfr(folds, \(fd) tibble(fold = fd$fold, max_rhat = fd$max_rhat,
+                                          divergent = fd$divergent, minutes = fd$minutes)))
+  }
+  out
+}
+
+kfold_res     <- if (use_kfold) read_kfold(cv_manifest) else NULL
+kfold_pending <- use_kfold && is.null(kfold_res)
+criterion     <- if (use_kfold && !kfold_pending) "10-fold CV" else "PSIS-LOO"
+
+```
+
+```{r}
+#| label: tbl-loo-diagnostics
+#| tbl-cap: "LOO diagnostics and remediation per model: observations with Pareto k̂ > 0.7 before and after moment matching, and the steps taken."
+
+tibble(model = names(loo_rem)) |>
+  mutate(Model = model_labels[model],
+         `k̂ > 0.7 (initial)` = map_int(loo_rem, "bad_initial"),
+         `k̂ > 0.7 (after moment matching)` = map_int(loo_rem, "bad_final"),
+         Steps = map_chr(loo_rem, "steps")) |>
+  select(-model) |>
+  kable()
+
+```
+
+```{r}
+#| label: criterion-note
+#| results: asis
+#| echo: false
+
+if (!use_kfold) {
+  cat("No candidate model has observations with Pareto k̂ > 0.7 after moment matching;",
+      "the models are compared by PSIS-LOO.\n")
+} else if (kfold_pending) {
+  cat(":::: {.callout-warning}\n## 10-fold cross-validation pending\n\n",
+      "At least one candidate model still has observations with Pareto k̂ > 0.7 after",
+      "moment matching, so the pre-registered comparison uses 10-fold cross-validation.",
+      "Its results are not (all) available yet: run 04b_kfold_cv.R and render this",
+      "supplement again. The comparison below is **provisional** and uses PSIS-LOO.\n\n::::\n")
+} else {
+  cat("At least one candidate model has observations with Pareto k̂ > 0.7 after moment",
+      "matching; all candidate models are therefore compared by 10-fold cross-validation",
+      "(@tbl-kfold-diagnostics).\n")
+}
+
+```
+
+```{r}
+#| label: tbl-kfold-diagnostics
+#| tbl-cap: "10-fold cross-validation: sampling diagnostics of the refits (worst fold per model) and fitting time."
+#| eval: !expr use_kfold && !kfold_pending
+
+imap_dfr(kfold_res, \(r, m) r$diag |> mutate(model = m)) |>
+  group_by(Model = model_labels[model]) |>
+  summarise(Folds = n(),
+            `max R̂ (worst fold)` = round(max(max_rhat), 3),
+            `divergent transitions (all folds)` = sum(divergent),
+            `minutes (sum over folds)` = round(sum(minutes)),
+            .groups = "drop") |>
+  kable()
+
+```
+
 ```{r}
 #| label: loo-compare
 
-loos <- map(models, \(m) m$criteria$loo)
-comp <- loo_compare(loos)
+# pointwise ELPDs (one value per observation) of the chosen criterion
+pointwise <- if (criterion == "10-fold CV") kfold_res else map(models, loo_pointwise)
 
-# newer versions of loo already return a `model` column; older ones store the
-# model names only as row names
-comp_df <- as.data.frame(comp)
-if (!"model" %in% names(comp_df)) comp_df <- tibble::rownames_to_column(comp_df, "model")
-
-comp_tbl <- as_tibble(comp_df) |>
+comp_tbl <- compare_pointwise(pointwise) |>
+  rename(model = id, elpd_loo = elpd) |>
+  mutate(looic = -2 * elpd_loo) |>
   left_join(model_info, by = "model") |>
   mutate(
-    ratio = ifelse(se_diff > 0, abs(elpd_diff) / se_diff, NA_real_),
     verdict = case_when(
       elpd_diff == 0 ~ "best ELPD",
       ratio > 5      ~ "decisively worse (> 5 SE)",
       ratio > 3      ~ "credibly worse (> 3 SE)",
       TRUE           ~ "inconclusive (< 3 SE)"
     ),
-    pareto_k_bad = map_int(model, \(m) sum(loos[[m]]$diagnostics$pareto_k > 0.7))
+    pareto_k_bad = map_int(model, \(m) loo_rem[[m]]$bad_final)
   )
 
 # pre-registered rule: among models not credibly worse than the best one,
@@ -478,7 +762,7 @@ selected_label <- model_labels[[selected_model]]
 
 ```{r}
 #| label: tbl-loo
-#| tbl-cap: "PSIS-LOO model comparison. ΔELPD and its SE are relative to the model with the highest ELPD. Pareto k > 0.7: number of observations with unreliable importance-sampling estimates."
+#| tbl-cap: !expr 'paste0("Model comparison by ", criterion, " on the slider scale (log probability of the observed slider positions). ΔELPD and its SE are relative to the model with the highest ELPD; IC = −2 × ELPD. Pareto k > 0.7: observations with unreliable PSIS estimates after moment matching (only relevant if the comparison uses PSIS-LOO).")'
 
 comp_tbl |>
   transmute(
@@ -487,7 +771,7 @@ comp_tbl |>
     `ΔELPD` = round(elpd_diff, 1),
     `SE(Δ)` = round(se_diff, 1),
     `|Δ| / SE` = round(ratio, 1),
-    LOOIC = round(looic, 1),
+    IC = round(looic, 1),
     Verdict = verdict,
     `Pareto k > 0.7` = pareto_k_bad
   ) |>
@@ -535,9 +819,9 @@ sigma_part |>
 
 ```
 
-# Posterior predictive checks {#sec-ppc}
+# Model validation: posterior predictive and residual checks {#sec-ppc}
 
-Posterior predictive checks ask whether data simulated from the fitted model resemble the observed data. Simulated percepts are mapped onto the slider grid before the comparison, so that observed and simulated responses are on the same scale. We check (i) the overall distribution over slider positions, (ii) the mean, spread and share of midpoint responses in each Δf0 × Δt cell, and (iii) each participant's response SD, share of midpoint responses and sensitivity to the direction of the perturbation.
+**Model validation and remediation.** Once convergence is achieved, posterior predictive checks and residual checks will be used to determine whether the assumptions of the location-scale model are justified. Responses simulated from the posterior predictive distribution are mapped onto the slider grid and compared with the observed responses on (i) the distribution over the 21 slider positions, (ii) the mean, standard deviation and share of midpoint responses in each Δf × Δt cell, and (iii) each participant's response standard deviation, share of midpoint responses and sensitivity to the direction of the perturbation (mean response to rising minus falling perturbations). We report the proportion of cells and participants whose observed statistic lies within the 95% posterior predictive interval. For the pre-registered analysis, we will only fall back on simpler models that make assumption (1), responses as exact values, and/or (2), a common residual scale, if those models are clearly favoured by both model comparison and posterior predictive checks (@sec-likelihood-sensitivity).
 
 ```{r}
 #| label: posterior-predict
@@ -679,6 +963,85 @@ plot_part_ppc("participant_midpoint", "proportion of midpoint responses")
 plot_part_ppc("participant_sensitivity", "rising minus falling (ST)")
 ```
 :::
+
+## Residual checks
+
+Residuals of a discrete-response model are computed as randomised probability integral transform (PIT) values: for each response, the posterior predictive probability of a lower slider position plus a uniform random share of the probability of the observed position. If the model is adequate, these values are uniformly distributed between 0 and 1, overall, within each design cell and within each participant; deviations show where the assumed distribution or the participant-specific residual scale misfits (e.g. a U shape: predictive distribution too narrow; a hump: too wide; a slope: biased location).
+
+```{r}
+#| label: pit
+# PIT values are based on the ndraws_ppc posterior predictive draws
+# used above (resolution 1 / ndraws_ppc).
+
+pit_randomised <- function(yr, y, tol = 1e-6) {
+  below <- colMeans(sweep(yr, 2, y, "-") < -tol)
+  equal <- colMeans(abs(sweep(yr, 2, y, "-")) <= tol)
+  below + runif(length(y)) * equal
+}
+
+set.seed(2027)
+pit <- imap_dfr(yrep, \(yr, m)
+  tibble(model = m, pit = pit_randomised(yr, xdata$response_f_rel_st),
+         participantID = xdata$participantID,
+         delta_f_raw = xdata$delta_f_raw, delta_t = xdata$delta_t)) |>
+  mutate(model_label = factor(model_labels[model], levels = model_info$label))
+
+# summary: Kolmogorov-Smirnov distance from uniformity, overall and per participant
+pit_summary <- pit |>
+  group_by(model_label) |>
+  summarise(`KS distance (all responses)` = suppressWarnings(ks.test(pit, "punif")$statistic),
+            .groups = "drop") |>
+  left_join(pit |>
+              group_by(model_label, participantID) |>
+              summarise(ks = suppressWarnings(ks.test(pit, "punif")$p.value), .groups = "drop") |>
+              group_by(model_label) |>
+              summarise(`Participants with KS p < .05` = sum(ks < 0.05),
+                        Participants = n(), .groups = "drop"),
+            by = "model_label")
+
+```
+
+```{r}
+#| label: fig-pit
+#| fig-cap: "Distribution of randomised PIT residuals per model (all responses). A flat histogram at the dashed line indicates a well-calibrated predictive distribution."
+#| fig-height: 4
+
+ggplot(pit, aes(x = pit)) +
+  geom_histogram(aes(y = after_stat(density), fill = model_label), breaks = seq(0, 1, 0.05),
+                 colour = "white") +
+  geom_hline(yintercept = 1, lty = "dashed") +
+  facet_wrap(~ model_label, nrow = 1, labeller = label_wrap_gen(18)) +
+  scale_fill_manual(values = model_colours, guide = "none") +
+  labs(x = "randomised PIT", y = "density")
+
+```
+
+```{r}
+#| label: fig-pit-participants
+#| fig-cap: !expr paste0("Randomised PIT residuals per participant, selected model (", selected_label, "). Boxes should be centred on 0.5 with quartiles near 0.25 and 0.75 (dashed lines); participants ordered by their median.")
+#| fig-height: 4.5
+
+pit |>
+  filter(model == selected_model) |>
+  mutate(participantID = fct_reorder(participantID, pit, median)) |>
+  ggplot(aes(x = participantID, y = pit)) +
+  geom_hline(yintercept = c(0.25, 0.5, 0.75), lty = c("dashed", "solid", "dashed"), colour = "grey50") +
+  geom_boxplot(outlier.size = 0.4, fill = "#B12A90", alpha = 0.4) +
+  labs(x = "participant", y = "randomised PIT") +
+  theme(axis.text.x = element_blank())
+
+```
+
+```{r}
+#| label: tbl-pit
+#| tbl-cap: "Residual checks: Kolmogorov–Smirnov distance of the PIT residuals from uniformity (0 = perfectly uniform), and number of participants whose PIT residuals deviate from uniformity (KS test, p < .05; uncorrected, as a screening measure)."
+
+pit_summary |>
+  mutate(`KS distance (all responses)` = round(`KS distance (all responses)`, 3)) |>
+  rename(Model = model_label) |>
+  kable()
+
+```
 
 # Model predictions {#sec-predictions}
 
@@ -909,7 +1272,7 @@ hyp_draws |>
 
 # Sensitivity analysis: priors {#sec-prior-sensitivity}
 
-To check that the directional conclusions do not depend on the weakly informative priors, we refit the pre-registered model (M1) and, if different, the selected model with flat (improper uniform) priors for all population-level effects of the mean and very wide priors for all group-level standard deviations of the mean (Student-t with 3 degrees of freedom, scale 10 ST, i.e. about 40 times wider than the main priors). The priors for the intercept, the random-effect correlations and the residual scale are kept as in the main analysis, so that only the priors the reviewer asked about change. The three directional contrasts are then computed exactly as in @sec-hypotheses.
+To check that the directional conclusions do not depend on the weakly informative priors, we refit the pre-registered model (M1) and, if different, the selected model with flat (improper uniform) priors for all population-level effects of the mean and very wide priors for all group-level standard deviations of the mean (Student-t with 3 degrees of freedom, scale 10 ST, i.e. about 40 times wider than the main priors). The priors for the intercept, the random-effect correlations and the residual scale are kept as in the main analysis. The three directional contrasts are then computed exactly as in @sec-hypotheses.
 
 ```{r}
 #| label: fit-wide-priors
@@ -923,25 +1286,30 @@ priors_wide_for <- function(p) {
 
 prior_sens_models <- unique(c("M1", selected_model))
 
-fits_wide <- map(set_names(prior_sens_models), \(m)
-  fit_discrete(mean_formulas[[m]], data = xdata, prior = priors_wide_for(model_priors[[m]]),
-               file_name = paste0("Q1_", m, "_discrete_wide_priors"), model_dir = model_dir,
-               threads = threads_per_chain, add_loo = FALSE))
+# convergence protocol without step 2 (shrinking the SD priors would defeat the
+# purpose of this check)
+wide_runs <- map(set_names(prior_sens_models), \(m)
+  fit_with_protocol(mean_formulas[[m]], priors_wide_for(model_priors[[m]]),
+                    file_name = paste0("Q1_", m, "_discrete_wide_priors"),
+                    allow_prior_steps = FALSE, add_loo = FALSE))
+
+fits_wide <- map(wide_runs, "fit")
 
 ```
 
 ```{r}
 #| label: tbl-wide-convergence
-#| tbl-cap: "Sampling diagnostics of the models refitted with flat and very wide priors."
+#| tbl-cap: "Sampling diagnostics (final fit) of the models refitted with flat and very wide priors."
 
-map_dfr(fits_wide, conv_diag, .id = "model") |>
-  mutate(Model = model_labels[model],
-         `max R̂` = round(`max R̂`, 3),
-         `min E-BFMI` = round(`min E-BFMI`, 2),
-         across(c(`min bulk ESS`, `min tail ESS`, `mean steps per iteration`), round),
-         across(c(`warmup (min)`, `sampling (min)`), \(x) round(x, 1))) |>
-  select(Model, everything(), -model) |>
-  kable()
+format_diag(final_diag(wide_runs), model_labels) |> kable()
+
+```
+
+```{r}
+#| label: tbl-wide-convergence-log
+#| tbl-cap: "Convergence log of the models refitted with flat and very wide priors (step 2 of the protocol is not applied to these models)."
+
+format_log(wide_runs, model_labels) |> kable()
 
 ```
 
@@ -1008,6 +1376,397 @@ sens_draws |>
 ```
 
 The evidence category is the same under both prior settings for `r sum(sens_agree$agree)` of `r nrow(sens_agree)` tests`r if (all(sens_agree$agree)) "; the directional conclusions therefore do not depend on the choice of priors" else "; see the table for the tests that differ"`.
+
+# Sensitivity analysis: likelihood and residual scale {#sec-likelihood-sensitivity}
+
+The standard model is a location-scale model: a discrete (interval- and bound-censored) Gaussian likelihood with a residual scale that varies by participant. To validate it, we refit the selected mean structure (`r selected_label`) with two simpler likelihoods and compare all three:
+
+- **(a) Continuous Gaussian, common σ:** the simpler analysis that treats slider responses as exact values with one residual SD for all participants.
+- **(b) Discrete Gaussian, common σ:** the discrete likelihood of the standard model, but without the participant-specific residual scale.
+
+Comparing (a) with (b) isolates the effect of the discrete likelihood; comparing (b) with the standard model isolates the effect of the participant-specific residual scale. Both use the mean-structure priors of the standard model and the residual-SD prior of the original analysis plan, a half-Cauchy(0, 2), and are fitted under the same convergence protocol.
+
+```{r}
+#| label: fit-likelihood-sensitivity
+#| results: hide
+
+rhs_sel <- mean_rhs[[selected_model]]
+
+lik_specs <- list(
+  cont   = brms::bf(as.formula(paste("response_f_rel_st ~", rhs_sel))),
+  disc_c = discrete_formula(rhs_sel, sigma_by_participant = FALSE)
+)
+
+# mean-structure priors of the selected model + common residual SD
+priors_common_sigma <- c(mean_priors[[selected_model]],
+                         prior(cauchy(0, 2), class = "sigma"))
+
+lik_runs <- imap(lik_specs, \(f, id)
+  fit_with_protocol(f, priors_common_sigma,
+                    file_name = paste0("Q1_", selected_model, "_sens_", id)))
+
+lik_fits <- c(list(main = selected_fit), map(lik_runs, "fit"))
+
+lik_labels <- c(main   = "Standard: discrete Gaussian, σ by participant",
+                cont   = "(a) Continuous Gaussian, common σ",
+                disc_c = "(b) Discrete Gaussian, common σ")
+lik_levels  <- unname(lik_labels)
+lik_colours <- set_names(c("#B12A90", "#E69F00", "#31688E"), lik_levels)
+
+```
+
+## Sampling diagnostics
+
+```{r}
+#| label: tbl-likelihood-convergence
+#| tbl-cap: "Sampling diagnostics (final fit) of the sensitivity models. The standard model is listed in @tbl-convergence."
+
+format_diag(final_diag(lik_runs), lik_labels) |> kable()
+
+```
+
+```{r}
+#| label: tbl-likelihood-convergence-log
+#| tbl-cap: "Convergence log of the sensitivity models."
+
+format_log(lik_runs, lik_labels) |> kable()
+
+```
+
+## Predictive accuracy on the slider scale
+
+All three models are compared on the scale of the data, by leave-one-out cross-validation of the probability of the observed slider position. For the discrete models this is their ELPD. For the continuous model (a), whose ELPD is a log density of exact values and therefore not comparable, we compute the probability its predictive distribution assigns to the ±2.5 Hz interval of the chosen slider position, using its own PSIS importance weights (`loo_on_slider()` in `discrete_helpers.R`).
+
+```{r}
+#| label: loo-likelihood
+
+# the discrete common-sigma model goes through the same LOO remediation as the
+# candidate models; the continuous model is evaluated on the slider scale with
+# its own PSIS weights
+lik_fits$disc_c$criteria$loo <- remediate_loo(lik_runs$disc_c$fit, lik_runs$disc_c$file)$loo
+
+lik_loo <- list(
+  main   = loo_pointwise(selected_fit),
+  cont   = loo_on_slider(lik_fits$cont, xdata, nu = Inf),   # nu = Inf: Gaussian
+  disc_c = loo_pointwise(lik_fits$disc_c)
+)
+
+lik_loo_tbl <- compare_pointwise(lik_loo)
+
+```
+
+```{r}
+#| label: tbl-likelihood-loo
+#| tbl-cap: "PSIS-LOO on the slider scale (log probability of the observed slider position). ΔELPD and its SE are relative to the model with the highest ELPD; a difference larger than 3 SE counts as credible."
+
+lik_loo_tbl |>
+  transmute(Model = lik_labels[id],
+            ELPD = round(elpd, 1),
+            `ΔELPD` = round(elpd_diff, 1),
+            `SE(Δ)` = round(se_diff, 1),
+            `|Δ| / SE` = round(ratio, 1),
+            `mean log p per response` = round(elpd / nrow(xdata), 3),
+            `Pareto k > 0.7` = pareto_k_bad) |>
+  kable()
+
+```
+
+## Posterior predictive checks
+
+```{r}
+#| label: ppc-likelihood
+
+lik_yrep <- c(list(main = yrep[[selected_model]]),
+              map(lik_fits[c("cont", "disc_c")], \(m) ppc_draws_slider(m, ndraws = ndraws_ppc)))
+
+lik_ppc <- imap_dfr(lik_yrep, \(yr, m) ppc_checks(yr, xdata) |> mutate(model = m)) |>
+  mutate(model_label = factor(lik_labels[model], levels = lik_levels))
+
+```
+
+```{r}
+#| label: tbl-likelihood-coverage
+#| tbl-cap: "Proportion of design cells and participants in which the observed statistic falls inside the 95% posterior predictive interval (simulated responses mapped onto the slider grid)."
+
+lik_ppc |>
+  group_by(Model = model_label, stat) |>
+  summarise(coverage = mean(covered), .groups = "drop") |>
+  mutate(coverage = scales::percent(coverage, accuracy = 1),
+         stat = factor(ppc_stat_names[stat], levels = ppc_stat_names)) |>
+  arrange(stat) |>
+  pivot_wider(names_from = Model, values_from = coverage) |>
+  rename(Statistic = stat) |>
+  kable()
+
+```
+
+```{r}
+#| label: fig-likelihood-positions
+#| fig-cap: "Share of responses at each slider position (bars: observed; point ranges: posterior predictive mean and 95% interval of each model). Square-root scale."
+#| fig-height: 3.8
+
+lik_pos <- imap_dfr(lik_yrep, \(yr, m) ppc_positions(yr) |> mutate(model = m)) |>
+  mutate(model_label = factor(lik_labels[model], levels = lik_levels))
+
+ggplot(lik_pos, aes(x = hz)) +
+  geom_col(data = obs_pos, aes(y = observed), fill = "grey80", width = 4) +
+  geom_pointrange(aes(y = pred_mean, ymin = lower, ymax = upper, colour = model_label),
+                  size = 0.15, linewidth = 0.4) +
+  facet_wrap(~ model_label, nrow = 1, labeller = label_wrap_gen(25)) +
+  scale_colour_manual(values = lik_colours, guide = "none") +
+  scale_x_continuous(breaks = seq(100, 200, 20)) +
+  scale_y_sqrt(labels = scales::percent) +
+  labs(x = "slider position (Hz)", y = "share of responses")
+
+```
+
+```{r}
+#| label: fig-likelihood-participants
+#| fig-cap: "Response SD (top) and share of midpoint responses (bottom) per participant: observed (crosses) and 95% posterior predictive intervals of each model. Participants ordered by the observed value."
+#| fig-height: 7
+
+plot_lik_part <- function(stat_name, xlab) {
+  d <- lik_ppc |> filter(stat == stat_name)
+  ord <- d |> filter(model == "main") |> arrange(observed) |> pull(key)
+  d |>
+    mutate(key = factor(key, levels = ord)) |>
+    ggplot(aes(y = key)) +
+    geom_linerange(aes(xmin = lower, xmax = upper, colour = model_label), linewidth = 0.6) +
+    geom_point(aes(x = observed), shape = 4, size = 1.2) +
+    facet_wrap(~ model_label, nrow = 1, labeller = label_wrap_gen(25)) +
+    scale_colour_manual(values = lik_colours, guide = "none") +
+    labs(x = xlab, y = "participant") +
+    theme(axis.text.y = element_blank(), panel.grid.major.y = element_blank())
+}
+
+plot_lik_part("participant_sd", "response SD (ST)") /
+  plot_lik_part("participant_midpoint", "share of midpoint responses")
+
+```
+
+## Conclusions under the three likelihoods
+
+```{r}
+#| label: likelihood-inference
+
+lik_epred <- imap_dfr(lik_fits, \(m, id)
+  epred_draws(m, newdata = pred_grid, re_formula = NA) |>
+    ungroup() |>
+    transmute(model = id, .draw, delta_f_raw, delta_f_raw_st, delta_t, .epred))
+
+lik_hyp <- summarise_hypotheses(contrasts_from(lik_epred), model)
+
+lik_agree <- lik_hyp |>
+  group_by(hypothesis) |>
+  mutate(agree = evidence == evidence[model == "main"]) |>
+  ungroup() |>
+  filter(model != "main")
+
+lik_prec <- lik_epred |>
+  filter(delta_f_raw != 0) |>
+  group_by(model, .draw) |>
+  summarise(v = mean(.epred / delta_f_raw_st), .groups = "drop") |>
+  group_by(Model = factor(lik_labels[model], levels = lik_levels)) |>
+  summarise(`Mean Prec% over cells` = sprintf("%.0f%% [%.0f, %.0f]", 100 * mean(v),
+                                              100 * quantile(v, 0.025), 100 * quantile(v, 0.975)),
+            .groups = "drop")
+
+# participant-level Prec% (as passed to RQ2) under each likelihood
+part_grid <- crossing(pred_grid, participantID = unique(xdata$participantID))
+
+lik_part <- imap_dfr(lik_fits, \(m, id) {
+  bind_cols(part_grid, as_tibble(fitted(m, newdata = part_grid, re_formula = NULL))) |>
+    filter(delta_f_raw != 0) |>
+    group_by(participantID) |>
+    summarise(P_prop = mean(Estimate / delta_f_raw_st), .groups = "drop") |>
+    mutate(model = id)
+}) |>
+  pivot_wider(names_from = model, values_from = P_prop)
+
+lik_part_cor <- tibble(model = c("cont", "disc_c")) |>
+  mutate(pearson  = map_dbl(model, \(m) cor(lik_part$main, lik_part[[m]])),
+         spearman = map_dbl(model, \(m) cor(lik_part$main, lik_part[[m]], method = "spearman")))
+
+```
+
+```{r}
+#| label: tbl-likelihood-hypotheses
+#| tbl-cap: "Directional hypothesis tests (posterior mean [95% CrI]) under the three likelihoods."
+
+lik_hyp |>
+  arrange(hypothesis, factor(model, levels = names(lik_labels))) |>
+  transmute(Hypothesis = hypothesis,
+            Model = lik_labels[model],
+            Estimate = sprintf("%.3f [%.3f, %.3f]", mean, lower, upper),
+            `P(> 0)` = round(n_pos / n, 3),
+            BF,
+            Evidence = evidence) |>
+  kable()
+
+```
+
+```{r}
+#| label: tbl-likelihood-prec
+#| tbl-cap: "Average predicted Prec% over all non-zero cells (posterior mean [95% CrI]) and agreement of participant-level Prec% with the standard model."
+
+lik_prec |>
+  left_join(lik_part_cor |> transmute(Model = factor(lik_labels[model], levels = lik_levels),
+                                      `Participant Prec%: Pearson r with standard` = round(pearson, 3),
+                                      `Spearman ρ` = round(spearman, 3)),
+            by = "Model") |>
+  kable()
+
+```
+
+On the slider scale, the best-predicting model is `r lik_labels[[lik_loo_tbl$id[1]]]`. The evidence categories of the directional tests under the simpler likelihoods agree with the standard model in `r sum(lik_agree$agree)` of `r nrow(lik_agree)` comparisons, and participant-level Prec% correlates with the standard model at r = `r paste(round(lik_part_cor$pearson, 2), collapse = " (a) and ")` (b). Differences between (b) and the standard model in the participant-level checks (@fig-likelihood-participants) show what the participant-specific residual scale adds.
+
+## Decision: retain the location-scale model?
+
+Following the pre-registered rule, a simpler model replaces the standard model only if it is clearly favoured by both model comparison and posterior predictive checks: its ELPD on the slider scale must exceed that of the standard model by more than 3 SE, and its posterior predictive coverage, averaged over all checked statistics, must be at least 10 percentage points higher.
+
+```{r}
+#| label: likelihood-decision
+
+ppc_margin <- 0.10
+
+lik_cov <- lik_ppc |>
+  group_by(model, stat) |>
+  summarise(coverage = mean(covered), .groups = "drop") |>
+  group_by(model) |>
+  summarise(mean_coverage = mean(coverage), .groups = "drop")
+
+lik_decision <- map_dfr(c("cont", "disc_c"), function(m) {
+  pw <- compare_pointwise(lik_loo[c("main", m)])
+  diff_vs_main <- pw$elpd[pw$id == m] - pw$elpd[pw$id == "main"]
+  ratio <- pw$ratio[!is.na(pw$ratio)][1]
+  cov_diff <- lik_cov$mean_coverage[lik_cov$model == m] - lik_cov$mean_coverage[lik_cov$model == "main"]
+  tibble(model = m,
+         elpd_diff = diff_vs_main, ratio = ratio,
+         loo_favours = diff_vs_main > 0 && ratio > 3,
+         cov_diff = cov_diff,
+         ppc_favours = cov_diff >= ppc_margin) |>
+    mutate(replace_main = loo_favours & ppc_favours)
+})
+
+retain_main <- !any(lik_decision$replace_main)
+
+```
+
+```{r}
+#| label: tbl-likelihood-decision
+#| tbl-cap: "Decision rule: does a simpler model clearly outperform the standard location-scale model? ΔELPD: simpler model minus standard model (slider scale). Coverage difference: average posterior predictive coverage, simpler model minus standard model."
+
+lik_decision |>
+  transmute(`Simpler model` = lik_labels[model],
+            `ΔELPD` = round(elpd_diff, 1),
+            `|Δ| / SE` = round(ratio, 1),
+            `Favoured by LOO` = ifelse(loo_favours, "yes", "no"),
+            `Coverage difference` = scales::percent(cov_diff, accuracy = 1),
+            `Favoured by PPC` = ifelse(ppc_favours, "yes", "no"),
+            `Replaces standard model` = ifelse(replace_main, "yes", "no")) |>
+  kable()
+
+```
+
+`r if (retain_main) "No simpler model is clearly favoured by both criteria; the location-scale model is retained." else paste0("The ", paste(lik_labels[lik_decision$model[lik_decision$replace_main]], collapse = " and "), " is clearly favoured by both criteria and replaces the standard model for the pre-registered analysis.")`
+
+# Fallback: cumulative probit model {#sec-fallback}
+
+If the discrete-response model fails to converge (R̂ \> 1.01, or divergent transitions that persist after increasing `adapt_delta`), or if its posterior predictive checks show that it clearly misrepresents the distribution of responses over slider positions, we will instead fit a cumulative probit model to the 21 slider positions with the same mean structure and participant-specific discrimination. This model also assumes a Gaussian latent percept but estimates the thresholds between slider positions instead of fixing them at the slider's boundaries. The directional tests keep their meaning on its latent scale; their size in semitones is then derived by mapping predictions back through the estimated thresholds.
+
+Whether the model "clearly misrepresents" the responses is a judgement, not an automatic rule. With thousands of responses, the predicted share of each slider position is estimated very precisely, so an interval-coverage criterion would flag even small, practically irrelevant misfits, and would do so more often the larger the sample. We therefore report two measures of the *size* of the misfit and decide on the fallback by inspecting them together with the posterior predictive checks above (@sec-ppc); any such decision will be reported and justified:
+
+- the **total variation distance (TVD)** between the observed and the predicted distribution over the 21 slider positions: half the sum of the absolute differences in share, i.e. the proportion of responses that would have to move to another position to make the two distributions identical (0 = identical, 1 = no overlap);
+- the **midpoint discrepancy**: the observed minus the predicted share of responses at the midpoint (150 Hz), the feature the participant-specific residual scale is meant to capture.
+
+As a reference for the TVD, we also report the TVD expected from sampling variation alone if the model were exactly right: the median distance between data sets simulated from the model and the model's mean prediction. Non-convergence is handled by the convergence protocol (@sec-protocol), which stops the analysis if a candidate model cannot be made to converge.
+
+```{r}
+#| label: fallback-check
+
+midpoint_hz <- 150
+
+# share of responses at each slider position in every posterior predictive draw
+draw_shares <- map(yrep, \(yr) t(apply(yr, 1, position_share)))   # draws x 21
+
+misfit <- imap_dfr(draw_shares, \(sh, m) {
+  pred_mean <- colMeans(sh)
+  obs       <- obs_pos$observed
+  mid       <- which(slider_hz == midpoint_hz)
+  tvd_noise <- apply(sh, 1, \(d) 0.5 * sum(abs(d - pred_mean)))
+  mid_diff  <- obs[mid] - sh[, mid]                # per draw
+  tibble(model     = m,
+         tvd       = 0.5 * sum(abs(obs - pred_mean)),
+         tvd_noise = median(tvd_noise),
+         mid_obs   = obs[mid],
+         mid_pred  = pred_mean[mid],
+         mid_diff  = mean(mid_diff),
+         mid_lo    = quantile(mid_diff, 0.025),
+         mid_hi    = quantile(mid_diff, 0.975))
+})
+
+converged_selected <- with(final_diag(model_runs[selected_model]), all(sampling_ok))
+misfit_selected    <- filter(misfit, model == selected_model)
+
+```
+
+```{r}
+#| label: tbl-misfit
+#| tbl-cap: "Size of the misfit of each candidate model over slider positions. TVD: total variation distance between the observed and the predicted distribution over the 21 positions; TVD (sampling only): the median TVD between simulated data sets and the model's mean prediction, i.e. the distance expected if the model were exactly right. Midpoint: observed and predicted share of responses at 150 Hz, and their difference with 95% interval (percentage points)."
+
+misfit |>
+  transmute(Model = model_labels[model],
+            TVD = scales::percent(tvd, accuracy = 0.1),
+            `TVD (sampling only)` = scales::percent(tvd_noise, accuracy = 0.1),
+            `Midpoint observed` = scales::percent(mid_obs, accuracy = 0.1),
+            `Midpoint predicted` = scales::percent(mid_pred, accuracy = 0.1),
+            `Midpoint difference [95% CI]` = sprintf("%+.1f [%+.1f, %+.1f]",
+                                                     100 * mid_diff, 100 * mid_lo, 100 * mid_hi)) |>
+  kable()
+
+```
+
+For the selected model (`r selected_label`), which `r if (converged_selected) "converged" else "did not converge"`, `r scales::percent(misfit_selected$tvd, accuracy = 0.1)` of the responses would have to move to another slider position to match the predicted distribution (expected from sampling variation alone: `r scales::percent(misfit_selected$tvd_noise, accuracy = 0.1)`), and the observed share of midpoint responses differs from the predicted share by `r sprintf("%+.1f", 100 * misfit_selected$mid_diff)` percentage points.
+
+The cumulative probit model is not fitted as part of this supplement. If we decide that the fallback is needed, it is fitted with the code below (set `eval: true`) and reported in its own section.
+
+```{r}
+#| label: fallback-probit
+#| eval: false
+# Fitted only if we decide that the fallback is needed (see above).
+# Priors are on the latent probit scale, where the residual SD of a participant
+# with average discrimination is 1:
+#   - thresholds (class "Intercept"): normal(0, 3), wide enough for 20
+#     thresholds that span the response distribution on the latent scale;
+#   - population-level effects (incl. the monotonic terms): normal(0, 1) per
+#     unit of the predictor, i.e. at most a few latent SDs across the design;
+#   - random-effect SDs of the mean structure: half-normal(0, 1);
+#   - between-participant SD of log discrimination: half-normal(0, 1),
+#     the same reasoning as for the residual scale of the standard model.
+# The brms defaults (student_t(3, 0, 2.5) thresholds, flat b) are what was
+# used when this fit failed to initialise; they are replaced here.
+
+probit_data <- add_probit_response(xdata)
+
+probit_priors <- c(
+  prior(normal(0, 3), class = "Intercept"),
+  prior(normal(0, 1), class = "b"),
+  prior(normal(0, 1), class = "sd"),
+  prior(normal(0, 1), class = "sd", dpar = "disc"),
+  prior(lkj(2), class = "cor")
+)
+
+fit_probit <- brm(probit_formula(mean_rhs[[selected_model]]),
+                  data = probit_data, family = cumulative("probit"),
+                  prior = probit_priors,
+                  file = file.path(model_dir, paste0("Q1_", selected_model, "_probit")),
+                  file_refit = "on_change", init = 0, seed = 123,
+                  chains = 4, cores = 4, iter = 4000, warmup = 2000,
+                  control = list(adapt_delta = 0.95, max_treedepth = 12))
+
+conv_status(fit_probit) |> kable(caption = "Sampling diagnostics of the cumulative probit fallback model.")
+
+```
 
 # Participant-level estimates for RQ2 {#sec-participants}
 
