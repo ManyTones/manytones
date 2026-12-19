@@ -22,23 +22,6 @@ execute:
 editor: visual
 ---
 
-```{=html}
-<!--
-REVISION NOTES
-  Restructured as a readable supplement (folded code, numbered sections,
-  captioned tables and figures, numbers in the text computed). The analysis is
-  unchanged: conditional inference forest (party::cforest) tuned on OOB error,
-  marginal and conditional permutation importance (permimp), leave-one-block-out
-  importance, a decision rule for interpreting importance under collinearity,
-  and partial dependence plots.
-  Changes: paths via find_dir(); unused packages removed; the script stops if a
-  reported language is missing from the tone lookup table or an L1 is missing
-  from the production table (missing predictor values would otherwise enter
-  the forest silently).
-  Input: participant-level Prec% (participant_estimated_forRF.csv) from the
-  selected discrete model of the model-comparison supplement (script 04).
--->
-```
 
 ```{r}
 #| label: setup
@@ -74,7 +57,7 @@ data_dir <- find_dir("data", "derived")
 
 # Reading guide
 
-This document addresses RQ2: which listener characteristics predict individual differences in the proportion of recovered pitch (Prec%)? The outcome is each participant's average Prec% estimated by the selected model of the model-comparison supplement (partially pooled, including the participant's random effects). The document describes how the predictors are derived (@sec-data), groups them into pre-registered blocks and reports how strongly they are associated with each other (@sec-predictors), tunes and fits a conditional inference forest (@sec-forest), and reports variable importance for single predictors and for whole blocks, with a rule for interpreting importance when predictors are collinear (@sec-importance). Partial dependence plots show the direction of the most important effects (@sec-pdp).
+This document addresses RQ2: which listener characteristics predict individual differences in the proportion of recovered pitch (Prec%)? The outcome is each participant's average Prec% estimated by the selected model of the model-comparison supplement (partially pooled, including the participant's random effects). The document describes how the predictors are derived (@sec-data), groups them into pre-registered blocks and reports how strongly they are associated with each other (@sec-predictors), explains why we use conditional inference forests and how they work (@sec-rf-background), tunes and fits the forest (@sec-forest), and reports variable importance for single predictors and for whole blocks, with a rule for interpreting importance when predictors are collinear (@sec-importance). Partial dependence plots show the direction of the most important effects (@sec-pdp).
 
 Code is folded by default; click "Show code" to expand.
 
@@ -331,7 +314,9 @@ tibble(Block = names(predictor_blocks),
 
 ## Associations among predictors
 
-We report the association structure among predictors before fitting, so that it is clear which effects can be separated. All measures are on a 0–1 scale: \|Spearman ρ\| for two numeric predictors, Cramér's V for two factors, and the correlation ratio η for a numeric predictor and a factor.
+Before interpreting importance, we report pairwise associations among all predictors, so that it is clear which effects can be separated. All measures are on a 0–1 scale: \|Spearman ρ\| for two numeric predictors, Cramér's V for two categorical predictors, and the correlation ratio η for a numeric and a categorical predictor. Pairs with an association of at least 0.7 are flagged (@tbl-high-assoc).
+
+When predictors are highly associated, the data cannot separate their individual contributions, however large the sample, although their joint contribution may still be estimable (@sec-block-importance). We treat such associations as a substantive result to be reported, not as a nuisance to be corrected: for example, if listeners with a tonal L1 also tend to have more musical training, the data can tell us that the two together predict Prec%, but not which of them does.
 
 ```{r}
 #| label: predictor-associations
@@ -421,6 +406,14 @@ xdata |>
 The effective sample size for the language-level predictors is therefore `r n_distinct(xdata$L1)` (the number of distinct L1s).
 
 # Random forest {#sec-forest}
+
+## Why random forests {#sec-rf-background}
+
+Random forests build ensembles of decision trees, here regression trees. A decision tree recursively splits the data into subgroups according to a criterion, such as minimising the variance of the outcome within each resulting node. For example, a tree could split participants into those who share a certain language, a certain amount of musical experience or a certain age.
+
+A random forest grows many such trees, and each split of each tree considers only a random subset of the predictors. The intuition is that some predictors can mask the effects of others; only by accumulating insight from many trees with different combinations of predictors do we get a stable estimate of how much each predictor contributes to the overall prediction. In addition, each tree is grown on a random subsample of the participants. Each tree is then evaluated on the participants it has not seen, its so-called out-of-bag (OOB) sample. Aggregated over trees, the OOB error estimates how well the forest generalises to new participants; the lower it is, the better Prec% can be predicted from the listener characteristics.
+
+We use random forests because they accommodate many predictors of mixed type, as well as non-linear relationships and interactions, without specifying these in advance \[ref. 89\]. There is also recent evidence that random forests outperform other machine-learning techniques, such as k-nearest neighbours and sparse support vector machines, when analysing speech data \[ref. 90\]. Specifically, we use conditional inference forests (`party::cforest` with `cforest_unbiased` settings). Standard random forests favour predictors with many categories or values when choosing splits; conditional inference forests avoid this bias, which matters given our mix of continuous and categorical predictors.
 
 ## Tuning
 
