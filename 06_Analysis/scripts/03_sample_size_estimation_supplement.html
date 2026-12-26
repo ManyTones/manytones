@@ -7,7 +7,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
 
 <meta name="author" content="Timo Roettger">
-<meta name="dcterms.date" content="2026-12-11">
+<meta name="dcterms.date" content="2026-12-20">
 
 <title>Supplementary Material: Sample-size justification</title>
 <style>
@@ -3089,10 +3089,11 @@ vertical-align: -.125em;
   <li><a href="#reading-guide" id="toc-reading-guide" class="nav-link active" data-scroll-target="#reading-guide"><span class="header-section-number">1</span> Reading guide</a></li>
   <li><a href="#sample-size-justification" id="toc-sample-size-justification" class="nav-link" data-scroll-target="#sample-size-justification"><span class="header-section-number">2</span> Sample-size justification</a>
   <ul class="collapse">
-  <li><a href="#sec-targets" id="toc-sec-targets" class="nav-link" data-scroll-target="#sec-targets"><span class="header-section-number">2.1</span> Target effects</a></li>
-  <li><a href="#sec-nuisance" id="toc-sec-nuisance" class="nav-link" data-scroll-target="#sec-nuisance"><span class="header-section-number">2.2</span> Nuisance parameters from the pilot</a></li>
-  <li><a href="#sec-simulation" id="toc-sec-simulation" class="nav-link" data-scroll-target="#sec-simulation"><span class="header-section-number">2.3</span> Simulation</a></li>
-  <li><a href="#sec-results" id="toc-sec-results" class="nav-link" data-scroll-target="#sec-results"><span class="header-section-number">2.4</span> Results</a></li>
+  <li><a href="#sec-contrast" id="toc-sec-contrast" class="nav-link" data-scroll-target="#sec-contrast"><span class="header-section-number">2.1</span> Premise and critical contrast</a></li>
+  <li><a href="#sec-targets" id="toc-sec-targets" class="nav-link" data-scroll-target="#sec-targets"><span class="header-section-number">2.2</span> Target effects</a></li>
+  <li><a href="#sec-nuisance" id="toc-sec-nuisance" class="nav-link" data-scroll-target="#sec-nuisance"><span class="header-section-number">2.3</span> Nuisance parameters from the pilot</a></li>
+  <li><a href="#sec-simulation" id="toc-sec-simulation" class="nav-link" data-scroll-target="#sec-simulation"><span class="header-section-number">2.4</span> Simulation</a></li>
+  <li><a href="#sec-results" id="toc-sec-results" class="nav-link" data-scroll-target="#sec-results"><span class="header-section-number">2.5</span> Results</a></li>
   </ul></li>
   <li><a href="#session-information" id="toc-session-information" class="nav-link" data-scroll-target="#session-information">Session information</a></li>
   </ul>
@@ -3119,7 +3120,7 @@ vertical-align: -.125em;
     <div>
     <div class="quarto-title-meta-heading">Published</div>
     <div class="quarto-title-meta-contents">
-      <p class="date">December 11, 2026</p>
+      <p class="date">December 20, 2026</p>
     </div>
   </div>
   
@@ -3144,15 +3145,20 @@ REVISION NOTES (search for ">>> FLAG" in the code)
 -->
 <section id="reading-guide" class="level1" data-number="1">
 <h1 data-number="1"><span class="header-section-number">1</span> Reading guide</h1>
-<p>This document justifies the target sample size per language. It defines the target effects (<a href="#sec-targets" class="quarto-xref">Section 2.1</a>): the pilot estimate, and three alternatives derived from Hombert (1975) and from a psychoacoustic model of onset pitch (d’Alessandro, Rosset &amp; Rossi 1998). It takes the remaining model parameters (variance components and the participant-specific residual noise) from the pilot (<a href="#sec-nuisance" class="quarto-xref">Section 2.2</a>), simulates slider responses for a range of sample sizes and analyses each data set with the model planned for the main study (<a href="#sec-simulation" class="quarto-xref">Section 2.3</a>), and reports the proportion of simulated studies that reach the decision criterion (<a href="#sec-results" class="quarto-xref">Section 2.4</a>).</p>
+<p>This document justifies the target sample size per language. It states the premise and the critical contrast (<a href="#sec-contrast" class="quarto-xref">Section 2.1</a>), defines the target effects (<a href="#sec-targets" class="quarto-xref">Section 2.2</a>): the pilot estimate, and three alternatives derived from Hombert (1975) and from a psychoacoustic model of onset pitch (d’Alessandro, Rosset &amp; Rossi 1998). It takes the remaining model parameters (variance components and the participant-specific residual noise) from the pilot (<a href="#sec-nuisance" class="quarto-xref">Section 2.3</a>), simulates slider responses for a range of sample sizes and analyses each data set with the model planned for the main study (<a href="#sec-simulation" class="quarto-xref">Section 2.4</a>), and reports the proportion of simulated studies that reach the decision criterion (<a href="#sec-results" class="quarto-xref">Section 2.5</a>).</p>
 <p>All effects are expressed in semitones (ST) relative to the 150 Hz baseline, or as the proportion of the perturbation that is recovered (Prec%). Code is folded by default; click “Show code” to expand.</p>
 </section>
 <section id="sample-size-justification" class="level1" data-number="2">
 <h1 data-number="2"><span class="header-section-number">2</span> Sample-size justification</h1>
-<section id="sec-targets" class="level2" data-number="2.1">
-<h2 data-number="2.1" class="anchored" data-anchor-id="sec-targets"><span class="header-section-number">2.1</span> Target effects</h2>
-<p>The critical contrast is the difference in perceived pitch between a −10 Hz and a +10 Hz onset perturbation at the longest slope duration (140 ms): the smallest perturbation at the most favourable duration. Physically, the two stimuli differ by 2.31 ST at onset.</p>
-<p>The primary target effect is the pilot estimate of this contrast (<a href="#sec-nuisance" class="quarto-xref">Section 2.2</a>). Because a pilot estimate is itself uncertain, we additionally simulate three alternative target effects, two derived from the only previous perception study of CF0 with comparable stimuli (Hombert 1975) and one from d’Alessandro et al.’s (1998) psychoacoustic model of the pitch listeners match to the beginning of a short f0 glide.</p>
+<section id="sec-contrast" class="level2" data-number="2.1">
+<h2 data-number="2.1" class="anchored" data-anchor-id="sec-contrast"><span class="header-section-number">2.1</span> Premise and critical contrast</h2>
+<p>The critical premise of the study for the sample-size justification is that the direction of small f0 perturbations (falling vs. rising) can be perceived, and detected reliably, within a single data collection site, i.e. within one language.</p>
+<p>Our sample should therefore allow us to detect differential pitch perception reliably for a conservatively chosen perturbation that reflects realistic conditions for tonogenesis, as identified by production data. We chose our most favourable slope duration (Δt = 140 ms, in line with the production data of Ting et al.) and our least favourable but realistic CF0 contrast: Δf0 = −10 against +10 Hz (-1.19 and +1.12 ST relative to 150 Hz; a physical contrast of 2.31 ST). At 140 ms, this contrast lies at the glissando threshold (’t Hart et al. 1990), where the pitch movement itself just becomes audible: |size| × duration is 0.167 ST·s for −10 Hz and 0.156 ST·s for +10 Hz, against a threshold of 0.16 ST·s.</p>
+<p>Comparing two conditions instead of the full factorial design simplifies the inferential model, which makes the simulation computationally feasible. The simplified model serves only to justify the sample size per data collection site. Because the confirmatory analyses use all 56 perturbed conditions, the justification is conservative.</p>
+</section>
+<section id="sec-targets" class="level2" data-number="2.2">
+<h2 data-number="2.2" class="anchored" data-anchor-id="sec-targets"><span class="header-section-number">2.2</span> Target effects</h2>
+<p>No meta-analysis of the perception of CF0 exists, and the only previous study with comparable stimuli tested ten listeners (Hombert 1975). Following Lakens (2022), we therefore justify the sample size with a sensitivity analysis across expected effects from three sources: our pilot data, the original study, and a quantitative psychoacoustic model of the pitch listeners match to the beginning of a short f0 glide (d’Alessandro, Rosset &amp; Rossi 1998). All effects are expressed as the proportion of the 2.31-ST contrast that listeners recover (Prec%). The pilot estimate is the primary target (<a href="#sec-nuisance" class="quarto-xref">Section 2.3</a>).</p>
 <div class="cell">
 <details class="code-fold">
 <summary>Show code</summary>
@@ -3237,7 +3243,7 @@ Table 1: Hombert (1975), ±10 Hz perturbations: response difference (semitones 
 </div>
 </div>
 <ul>
-<li><strong>Hombert, ½ and ¼.</strong> Hombert’s closest matched condition is ±10 Hz at 150 ms, in which listeners recovered 47% of the perturbation. Because this estimate comes from a single study with ten listeners, and our pilot recovered considerably less, we use half and a quarter of this effect.</li>
+<li><strong>Hombert, ½ and ¼.</strong> In Hombert’s closest matched condition (±10 Hz at 150 ms), listeners recovered 47% of the perturbation. Hombert used a 120 Hz reference level, so we transfer the effect as a proportion of the perturbation rather than in semitones. Large replication projects plan for a fraction of a published effect, typically 50% (Camerer et al. 2018), because published effects tend to be inflated, and effects from very small samples are inflated particularly strongly (Gelman &amp; Carlin 2014). We therefore use half (Prec% = 23%) and a quarter (Prec% = 12%) of Hombert’s effect.</li>
 <li><strong>Psychoacoustic model.</strong> d’Alessandro et al.’s (1998) weighted time-average model predicts the pitch listeners match to the beginning of a short f0 glide from auditory integration alone, i.e. without speech-specific compensation for coarticulation. Applied to our stimuli (see the descriptive supplement for details and a check against Hombert’s data), it predicts that listeners recover 59% of the critical contrast. This model was fitted to musically trained listeners and overestimates the recovery of Hombert’s untrained listeners, so it is the most optimistic of the target effects.</li>
 </ul>
 <div class="cell">
@@ -3256,8 +3262,8 @@ Table 1: Hombert (1975), ±10 Hz perturbations: response difference (semitones 
 </details>
 </div>
 </section>
-<section id="sec-nuisance" class="level2" data-number="2.2">
-<h2 data-number="2.2" class="anchored" data-anchor-id="sec-nuisance"><span class="header-section-number">2.2</span> Nuisance parameters from the pilot</h2>
+<section id="sec-nuisance" class="level2" data-number="2.3">
+<h2 data-number="2.3" class="anchored" data-anchor-id="sec-nuisance"><span class="header-section-number">2.3</span> Nuisance parameters from the pilot</h2>
 <p>The pilot provides the primary target effect as well as the parameters that are used in all scenarios: the mean percept in the two critical cells, the between-participant variation in this mean and in the effect (and their correlation), and the participant-specific residual noise (its typical size and its variation between participants).</p>
 <p>All parameters are taken from the full-design model M1 (monotonic Δf0 × monotonic Δt, the pre-registered starting model) fitted with the discrete likelihood in the model-comparison supplement. Compared with a model of the two critical cells only, this model uses about 30 times as many responses per participant, so the variance components and in particular the participant-specific residual scales are much better identified. For each posterior draw, we simulate 1,000 new participants from the fitted random-effect distribution, predict their mean percept in both cells, and compute the implied cell mean, effect, between-participant SDs and correlation. The residual-scale parameters come from the same draw, so that each simulated data set uses one joint draw from the pilot posterior.</p>
 <div class="cell">
@@ -3373,7 +3379,7 @@ Table 2: Posterior medians and 95% intervals of the pilot parameters used in th
 </figure>
 </div>
 </div>
-<p>The pilot estimate corresponds to a Prec% of 10%. <a href="#tbl-targets" class="quarto-xref">Table 3</a> summarises all target effects.</p>
+<p><strong>Pilot (primary target).</strong> The full-design pilot model implies a difference of 0.24 ST [95% CrI 0.13–0.37] between −10 and +10 Hz at 140 ms, i.e. Prec% = 10%. To propagate the uncertainty of this estimate, each simulated data set uses one draw from its posterior distribution. Pilot estimates can be biased upwards when studies are followed up selectively (Albers &amp; Lakens 2018). However, our pilot yields the smallest of the target effects, so planning around it is conservative. <a href="#tbl-targets" class="quarto-xref">Table 3</a> summarises all target effects.</p>
 <div class="cell">
 <details class="code-fold">
 <summary>Show code</summary>
@@ -3441,10 +3447,10 @@ Table 3: Target effects for the critical contrast (−10 vs +10 Hz at 140 ms), 
 </div>
 <p>For the pilot scenario, each simulated data set uses a posterior draw of the effect (jointly with the other parameters); the table shows the posterior median.</p>
 </section>
-<section id="sec-simulation" class="level2" data-number="2.3">
-<h2 data-number="2.3" class="anchored" data-anchor-id="sec-simulation"><span class="header-section-number">2.3</span> Simulation</h2>
-<p><strong>Data generation.</strong> For each target effect and each sample size (10–80 participants per language, in steps of 10), we simulate 200 data sets of the critical contrast with 2 presentations per stimulus. Each simulated participant receives a random intercept and effect (correlated as in the pilot) and a residual SD drawn from the pilot’s distribution of participant residual SDs. A continuous percept is drawn for every trial and recorded as the nearest slider position (5 Hz steps, 100–200 Hz), exactly as the slider would record it. The simulated data therefore reproduce the discreteness of the responses, the share of midpoint responses and the differences between consistent and noisy participants.</p>
-<p><strong>Analysis.</strong> Each simulated data set is analysed with the model planned for the main study: the discrete Gaussian with a residual scale by participant, by-participant random intercepts and slopes, and the priors of the pilot model (script 02). We compute the evidence ratio for a positive difference, i.e. the posterior probability of a positive difference divided by that of a negative difference (<code>brms::hypothesis()</code>). A simulated study counts as successful if the evidence ratio exceeds 10.</p>
+<section id="sec-simulation" class="level2" data-number="2.4">
+<h2 data-number="2.4" class="anchored" data-anchor-id="sec-simulation"><span class="header-section-number">2.4</span> Simulation</h2>
+<p><strong>Data generation.</strong> All parameters other than the fixed target effects are taken jointly from the posterior of the full-design pilot model (<a href="#sec-nuisance" class="quarto-xref">Section 2.3</a>); as Lakens (2022) notes, variance components for hierarchical designs typically have to come from earlier data. For each target effect and each sample size (10–80 participants per language, in steps of 10), we simulate 200 data sets of the critical contrast with 2 presentations per stimulus. Each simulated participant receives a random intercept and effect (correlated as in the pilot) and a residual SD drawn from the pilot’s distribution of participant residual SDs. A continuous percept is drawn for every trial and recorded as the nearest slider position (5 Hz steps, 100–200 Hz), exactly as the slider would record it. The simulated data therefore reproduce the discreteness of the responses, the share of midpoint responses and the differences between consistent and noisy participants.</p>
+<p><strong>Analysis.</strong> Each simulated data set is analysed with the model planned for the main study: the discrete Gaussian with a residual scale by participant and by-participant random intercepts and slopes. The priors are those of the pilot model (script 02): Cauchy(0, 0.38) for the contrast and the by-participant SDs (half the difference implied by Rossi’s one-third approximation), Cauchy(0, 2) for the intercept, and the residual-scale priors of the standard model (see <code>discrete_helpers.R</code>). We compute the evidence ratio for a positive difference, i.e. the posterior probability that the difference is positive divided by the posterior probability that it is negative (<code>brms::hypothesis()</code>). A simulated study counts as successful if the evidence ratio exceeds 10 (“strong evidence”). We determine the smallest sample size at which at least 95% of the simulated studies are successful (Lakens 2022).</p>
 <div class="cell">
 <details class="code-fold">
 <summary>Show code</summary>
@@ -3653,8 +3659,8 @@ Table 4: Simulation bookkeeping: completed fits, fitting time and sampling prob
 </div>
 </div>
 </section>
-<section id="sec-results" class="level2" data-number="2.4">
-<h2 data-number="2.4" class="anchored" data-anchor-id="sec-results"><span class="header-section-number">2.4</span> Results</h2>
+<section id="sec-results" class="level2" data-number="2.5">
+<h2 data-number="2.5" class="anchored" data-anchor-id="sec-results"><span class="header-section-number">2.5</span> Results</h2>
 <div class="cell">
 <details class="code-fold">
 <summary>Show code</summary>
@@ -3792,6 +3798,7 @@ Table 5: Smallest simulated sample size per language at which at least 95% of s
 </div>
 </div>
 <p>Scenarios without an entry did not reach the target within the simulated range; extend <code>subjects</code> upwards.</p>
+<p>For the pilot effect, 60 participants per language reach the criterion. The more optimistic target effects require fewer participants: 40 for Hombert ¼, 20 for Hombert ½, and 10 for the psychoacoustic model (<a href="#tbl-required-n" class="quarto-xref">Table 5</a>). We base the target sample size on the most conservative scenario, the pilot effect: 60 participants per language. Our pilot excluded 17.9% of participants; allowing for an exclusion rate of 20%, we set the recruitment target per language to N / (1 − 0.2) = N × 1.25, i.e. 75 participants. With this sample, each language will provide strong evidence for the direction of effects at least as large as the pilot estimate. Smaller effects can still be detected when pooling across languages, as in the confirmatory tests of RQ1.</p>
 </section>
 </section>
 <section id="session-information" class="level1 unnumbered">
@@ -4437,412 +4444,440 @@ window.document.addEventListener("DOMContentLoaded", function (event) {
 <span id="cb15-94"><a href="#cb15-94" aria-hidden="true" tabindex="-1"></a>criterion <span class="ot">&lt;-</span> <span class="dv">10</span></span>
 <span id="cb15-95"><a href="#cb15-95" aria-hidden="true" tabindex="-1"></a><span class="co"># target: proportion of simulated studies reaching the criterion</span></span>
 <span id="cb15-96"><a href="#cb15-96" aria-hidden="true" tabindex="-1"></a>target_power <span class="ot">&lt;-</span> <span class="fl">0.95</span></span>
-<span id="cb15-97"><a href="#cb15-97" aria-hidden="true" tabindex="-1"></a><span class="co"># expected participant exclusion rate (pilot: 7 of 40 participants)</span></span>
-<span id="cb15-98"><a href="#cb15-98" aria-hidden="true" tabindex="-1"></a>exclusion_buffer <span class="ot">&lt;-</span> <span class="fl">0.20</span></span>
-<span id="cb15-99"><a href="#cb15-99" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb15-100"><a href="#cb15-100" aria-hidden="true" tabindex="-1"></a><span class="co"># simulation size</span></span>
-<span id="cb15-101"><a href="#cb15-101" aria-hidden="true" tabindex="-1"></a>subjects <span class="ot">&lt;-</span> <span class="fu">seq</span>(<span class="dv">10</span>, <span class="dv">80</span>, <span class="dv">10</span>)   <span class="co"># participants per language</span></span>
-<span id="cb15-102"><a href="#cb15-102" aria-hidden="true" tabindex="-1"></a>n_sims   <span class="ot">&lt;-</span> <span class="dv">200</span>               <span class="co"># binomial 95% CI of a power estimate near 95%: about ±3 points</span></span>
-<span id="cb15-103"><a href="#cb15-103" aria-hidden="true" tabindex="-1"></a>rep_n    <span class="ot">&lt;-</span> <span class="dv">2</span>                 <span class="co"># presentations per stimulus</span></span>
-<span id="cb15-104"><a href="#cb15-104" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb15-105"><a href="#cb15-105" aria-hidden="true" tabindex="-1"></a><span class="co"># Parallelisation over simulated data sets. Each worker compiles the model once</span></span>
-<span id="cb15-106"><a href="#cb15-106" aria-hidden="true" tabindex="-1"></a><span class="co"># and then fits its share of the data sets one after another, with the 4 chains</span></span>
-<span id="cb15-107"><a href="#cb15-107" aria-hidden="true" tabindex="-1"></a><span class="co"># run sequentially (1 core per worker). The models are small, so running many</span></span>
-<span id="cb15-108"><a href="#cb15-108" aria-hidden="true" tabindex="-1"></a><span class="co"># fits side by side is faster than parallelising chains.</span></span>
-<span id="cb15-109"><a href="#cb15-109" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb15-110"><a href="#cb15-110" aria-hidden="true" tabindex="-1"></a>n_workers <span class="ot">&lt;-</span> <span class="fu">max</span>(<span class="dv">1</span>, parallel<span class="sc">::</span><span class="fu">detectCores</span>() <span class="sc">-</span> <span class="dv">1</span>)</span>
-<span id="cb15-111"><a href="#cb15-111" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb15-112"><a href="#cb15-112" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb15-113"><a href="#cb15-113" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb15-114"><a href="#cb15-114" aria-hidden="true" tabindex="-1"></a><span class="fu"># Reading guide</span></span>
-<span id="cb15-115"><a href="#cb15-115" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb15-116"><a href="#cb15-116" aria-hidden="true" tabindex="-1"></a>This document justifies the target sample size per language. It defines the target effects (@sec-targets): the pilot estimate, and three alternatives derived from Hombert (1975) and from a psychoacoustic model of onset pitch (d&#39;Alessandro, Rosset &amp; Rossi 1998). It takes the remaining model parameters (variance components and the participant-specific residual noise) from the pilot (@sec-nuisance), simulates slider responses for a range of sample sizes and analyses each data set with the model planned for the main study (@sec-simulation), and reports the proportion of simulated studies that reach the decision criterion (@sec-results).</span>
+<span id="cb15-97"><a href="#cb15-97" aria-hidden="true" tabindex="-1"></a><span class="co"># observed exclusion rate in the pilot (00_data_cleaning) and the buffer used</span></span>
+<span id="cb15-98"><a href="#cb15-98" aria-hidden="true" tabindex="-1"></a><span class="co"># for recruitment</span></span>
+<span id="cb15-99"><a href="#cb15-99" aria-hidden="true" tabindex="-1"></a><span class="co"># &gt;&gt;&gt; FLAG: pilot_exclusion copied from the manuscript (17.9%); check against</span></span>
+<span id="cb15-100"><a href="#cb15-100" aria-hidden="true" tabindex="-1"></a><span class="co"># the data-cleaning supplement</span></span>
+<span id="cb15-101"><a href="#cb15-101" aria-hidden="true" tabindex="-1"></a>pilot_exclusion  <span class="ot">&lt;-</span> <span class="fl">0.179</span></span>
+<span id="cb15-102"><a href="#cb15-102" aria-hidden="true" tabindex="-1"></a>exclusion_buffer <span class="ot">&lt;-</span> <span class="fl">0.20</span></span>
+<span id="cb15-103"><a href="#cb15-103" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb15-104"><a href="#cb15-104" aria-hidden="true" tabindex="-1"></a><span class="co"># glissando threshold (&#39;t Hart et al. 1990): a pitch movement is audible as a</span></span>
+<span id="cb15-105"><a href="#cb15-105" aria-hidden="true" tabindex="-1"></a><span class="co"># movement if |rate| &gt;= 0.16 / T^2 ST/s, i.e. |size in ST| x T &gt;= 0.16 ST*s</span></span>
+<span id="cb15-106"><a href="#cb15-106" aria-hidden="true" tabindex="-1"></a>glissando_k <span class="ot">&lt;-</span> <span class="fl">0.16</span></span>
+<span id="cb15-107"><a href="#cb15-107" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb15-108"><a href="#cb15-108" aria-hidden="true" tabindex="-1"></a><span class="co"># simulation size</span></span>
+<span id="cb15-109"><a href="#cb15-109" aria-hidden="true" tabindex="-1"></a>subjects <span class="ot">&lt;-</span> <span class="fu">seq</span>(<span class="dv">10</span>, <span class="dv">80</span>, <span class="dv">10</span>)   <span class="co"># participants per language</span></span>
+<span id="cb15-110"><a href="#cb15-110" aria-hidden="true" tabindex="-1"></a>n_sims   <span class="ot">&lt;-</span> <span class="dv">200</span>               <span class="co"># binomial 95% CI of a power estimate near 95%: about ±3 points</span></span>
+<span id="cb15-111"><a href="#cb15-111" aria-hidden="true" tabindex="-1"></a>rep_n    <span class="ot">&lt;-</span> <span class="dv">2</span>                 <span class="co"># presentations per stimulus</span></span>
+<span id="cb15-112"><a href="#cb15-112" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb15-113"><a href="#cb15-113" aria-hidden="true" tabindex="-1"></a><span class="co"># Parallelisation over simulated data sets. Each worker compiles the model once</span></span>
+<span id="cb15-114"><a href="#cb15-114" aria-hidden="true" tabindex="-1"></a><span class="co"># and then fits its share of the data sets one after another, with the 4 chains</span></span>
+<span id="cb15-115"><a href="#cb15-115" aria-hidden="true" tabindex="-1"></a><span class="co"># run sequentially (1 core per worker). The models are small, so running many</span></span>
+<span id="cb15-116"><a href="#cb15-116" aria-hidden="true" tabindex="-1"></a><span class="co"># fits side by side is faster than parallelising chains.</span></span>
 <span id="cb15-117"><a href="#cb15-117" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb15-118"><a href="#cb15-118" aria-hidden="true" tabindex="-1"></a>All effects are expressed in semitones (ST) relative to the 150 Hz baseline, or as the proportion of the perturbation that is recovered (Prec%). Code is folded by default; click &quot;Show code&quot; to expand.</span>
+<span id="cb15-118"><a href="#cb15-118" aria-hidden="true" tabindex="-1"></a>n_workers <span class="ot">&lt;-</span> <span class="fu">max</span>(<span class="dv">1</span>, parallel<span class="sc">::</span><span class="fu">detectCores</span>() <span class="sc">-</span> <span class="dv">1</span>)</span>
 <span id="cb15-119"><a href="#cb15-119" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb15-120"><a href="#cb15-120" aria-hidden="true" tabindex="-1"></a><span class="fu"># Sample-size justification</span></span>
+<span id="cb15-120"><a href="#cb15-120" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
 <span id="cb15-121"><a href="#cb15-121" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb15-122"><a href="#cb15-122" aria-hidden="true" tabindex="-1"></a><span class="fu">## Target effects {#sec-targets}</span></span>
+<span id="cb15-122"><a href="#cb15-122" aria-hidden="true" tabindex="-1"></a><span class="fu"># Reading guide</span></span>
 <span id="cb15-123"><a href="#cb15-123" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb15-124"><a href="#cb15-124" aria-hidden="true" tabindex="-1"></a>The critical contrast is the difference in perceived pitch between a −10 Hz and a +10 Hz onset perturbation at the longest slope duration (140 ms): the smallest perturbation at the most favourable duration. Physically, the two stimuli differ by <span class="in">`r round(pert_10, 2)`</span> ST at onset.</span>
+<span id="cb15-124"><a href="#cb15-124" aria-hidden="true" tabindex="-1"></a>This document justifies the target sample size per language. It states the premise and the critical contrast (@sec-contrast), defines the target effects (@sec-targets): the pilot estimate, and three alternatives derived from Hombert (1975) and from a psychoacoustic model of onset pitch (d&#39;Alessandro, Rosset &amp; Rossi 1998). It takes the remaining model parameters (variance components and the participant-specific residual noise) from the pilot (@sec-nuisance), simulates slider responses for a range of sample sizes and analyses each data set with the model planned for the main study (@sec-simulation), and reports the proportion of simulated studies that reach the decision criterion (@sec-results).</span>
 <span id="cb15-125"><a href="#cb15-125" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb15-126"><a href="#cb15-126" aria-hidden="true" tabindex="-1"></a>The primary target effect is the pilot estimate of this contrast (@sec-nuisance). Because a pilot estimate is itself uncertain, we additionally simulate three alternative target effects, two derived from the only previous perception study of CF0 with comparable stimuli (Hombert 1975) and one from d&#39;Alessandro et al.&#39;s (1998) psychoacoustic model of the pitch listeners match to the beginning of a short f0 glide.</span>
+<span id="cb15-126"><a href="#cb15-126" aria-hidden="true" tabindex="-1"></a>All effects are expressed in semitones (ST) relative to the 150 Hz baseline, or as the proportion of the perturbation that is recovered (Prec%). Code is folded by default; click &quot;Show code&quot; to expand.</span>
 <span id="cb15-127"><a href="#cb15-127" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb15-130"><a href="#cb15-130" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
-<span id="cb15-131"><a href="#cb15-131" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: hombert</span></span>
-<span id="cb15-132"><a href="#cb15-132" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb15-133"><a href="#cb15-133" aria-hidden="true" tabindex="-1"></a>hombert <span class="ot">&lt;-</span> <span class="fu">read_csv</span>(<span class="fu">file.path</span>(data_dir, <span class="st">&quot;hombert.csv&quot;</span>))</span>
-<span id="cb15-134"><a href="#cb15-134" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb15-135"><a href="#cb15-135" aria-hidden="true" tabindex="-1"></a><span class="co"># Hombert&#39;s ±10 Hz perturbations, expressed as the proportion of the</span></span>
-<span id="cb15-136"><a href="#cb15-136" aria-hidden="true" tabindex="-1"></a><span class="co"># perturbation recovered (Prec%). Hombert used a 120 Hz baseline and we use</span></span>
-<span id="cb15-137"><a href="#cb15-137" aria-hidden="true" tabindex="-1"></a><span class="co"># 150 Hz, so effects are transferred via Prec% rather than in semitones.</span></span>
-<span id="cb15-138"><a href="#cb15-138" aria-hidden="true" tabindex="-1"></a>hombert_prec <span class="ot">&lt;-</span> hombert <span class="sc">|&gt;</span></span>
-<span id="cb15-139"><a href="#cb15-139" aria-hidden="true" tabindex="-1"></a>  <span class="fu">filter</span>(<span class="fu">abs</span>(target) <span class="sc">==</span> <span class="dv">10</span>) <span class="sc">|&gt;</span></span>
-<span id="cb15-140"><a href="#cb15-140" aria-hidden="true" tabindex="-1"></a>  dplyr<span class="sc">::</span><span class="fu">select</span>(target, slope_dur, val_st, target_st) <span class="sc">|&gt;</span></span>
-<span id="cb15-141"><a href="#cb15-141" aria-hidden="true" tabindex="-1"></a>  <span class="fu">pivot_wider</span>(<span class="at">names_from =</span> target, <span class="at">values_from =</span> <span class="fu">c</span>(val_st, target_st)) <span class="sc">|&gt;</span></span>
-<span id="cb15-142"><a href="#cb15-142" aria-hidden="true" tabindex="-1"></a>  <span class="fu">transmute</span>(slope_dur,</span>
-<span id="cb15-143"><a href="#cb15-143" aria-hidden="true" tabindex="-1"></a>            <span class="at">diff_st =</span> val_st_10 <span class="sc">-</span> <span class="st">`</span><span class="at">val_st_-10</span><span class="st">`</span>,</span>
-<span id="cb15-144"><a href="#cb15-144" aria-hidden="true" tabindex="-1"></a>            <span class="at">prec =</span> diff_st <span class="sc">/</span> (target_st_10 <span class="sc">-</span> <span class="st">`</span><span class="at">target_st_-10</span><span class="st">`</span>))</span>
-<span id="cb15-145"><a href="#cb15-145" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb15-146"><a href="#cb15-146" aria-hidden="true" tabindex="-1"></a><span class="co"># closest matched condition: same perturbation (±10 Hz), closest duration to 140 ms</span></span>
-<span id="cb15-147"><a href="#cb15-147" aria-hidden="true" tabindex="-1"></a>hombert_match_dur <span class="ot">&lt;-</span> hombert_prec<span class="sc">$</span>slope_dur[<span class="fu">which.min</span>(<span class="fu">abs</span>(hombert_prec<span class="sc">$</span>slope_dur <span class="sc">-</span> <span class="dv">140</span>))]</span>
-<span id="cb15-148"><a href="#cb15-148" aria-hidden="true" tabindex="-1"></a>hombert_match     <span class="ot">&lt;-</span> hombert_prec<span class="sc">$</span>prec[hombert_prec<span class="sc">$</span>slope_dur <span class="sc">==</span> hombert_match_dur]</span>
-<span id="cb15-149"><a href="#cb15-149" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb15-150"><a href="#cb15-150" aria-hidden="true" tabindex="-1"></a><span class="co"># Psychoacoustic model: weighted time-average (WTA) model of onset pitch</span></span>
-<span id="cb15-151"><a href="#cb15-151" aria-hidden="true" tabindex="-1"></a><span class="co"># (wta_pitch() in discrete_helpers.R). Predicted difference between +10 and</span></span>
-<span id="cb15-152"><a href="#cb15-152" aria-hidden="true" tabindex="-1"></a><span class="co"># -10 Hz at 140 ms, as a proportion of the physical contrast (Prec%).</span></span>
-<span id="cb15-153"><a href="#cb15-153" aria-hidden="true" tabindex="-1"></a>model_prec <span class="ot">&lt;-</span> (<span class="fu">st</span>(<span class="fu">wta_pitch</span>(<span class="dv">10</span>, <span class="dv">140</span>)) <span class="sc">-</span> <span class="fu">st</span>(<span class="fu">wta_pitch</span>(<span class="sc">-</span><span class="dv">10</span>, <span class="dv">140</span>))) <span class="sc">/</span> pert_10</span>
-<span id="cb15-154"><a href="#cb15-154" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb15-155"><a href="#cb15-155" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb15-156"><a href="#cb15-156" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb15-159"><a href="#cb15-159" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
-<span id="cb15-160"><a href="#cb15-160" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: tbl-hombert</span></span>
-<span id="cb15-161"><a href="#cb15-161" aria-hidden="true" tabindex="-1"></a><span class="co">#| tbl-cap: &quot;Hombert (1975), ±10 Hz perturbations: response difference (semitones re his 120 Hz baseline) and proportion of the perturbation recovered (Prec%), by slope duration.&quot;</span></span>
-<span id="cb15-162"><a href="#cb15-162" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb15-163"><a href="#cb15-163" aria-hidden="true" tabindex="-1"></a>hombert_prec <span class="sc">|&gt;</span></span>
-<span id="cb15-164"><a href="#cb15-164" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(<span class="st">`</span><span class="at">Response difference (ST)</span><span class="st">`</span> <span class="ot">=</span> <span class="fu">round</span>(diff_st, <span class="dv">2</span>),</span>
-<span id="cb15-165"><a href="#cb15-165" aria-hidden="true" tabindex="-1"></a>         <span class="st">`</span><span class="at">Prec%</span><span class="st">`</span> <span class="ot">=</span> scales<span class="sc">::</span><span class="fu">percent</span>(prec, <span class="at">accuracy =</span> <span class="dv">1</span>)) <span class="sc">|&gt;</span></span>
-<span id="cb15-166"><a href="#cb15-166" aria-hidden="true" tabindex="-1"></a>  dplyr<span class="sc">::</span><span class="fu">select</span>(<span class="st">`</span><span class="at">Slope duration (ms)</span><span class="st">`</span> <span class="ot">=</span> slope_dur, <span class="st">`</span><span class="at">Response difference (ST)</span><span class="st">`</span>, <span class="st">`</span><span class="at">Prec%</span><span class="st">`</span>) <span class="sc">|&gt;</span></span>
-<span id="cb15-167"><a href="#cb15-167" aria-hidden="true" tabindex="-1"></a>  <span class="fu">kable</span>()</span>
+<span id="cb15-128"><a href="#cb15-128" aria-hidden="true" tabindex="-1"></a><span class="fu"># Sample-size justification</span></span>
+<span id="cb15-129"><a href="#cb15-129" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb15-130"><a href="#cb15-130" aria-hidden="true" tabindex="-1"></a><span class="fu">## Premise and critical contrast {#sec-contrast}</span></span>
+<span id="cb15-131"><a href="#cb15-131" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb15-132"><a href="#cb15-132" aria-hidden="true" tabindex="-1"></a>The critical premise of the study for the sample-size justification is that the direction of small f0 perturbations (falling vs. rising) can be perceived, and detected reliably, within a single data collection site, i.e. within one language.</span>
+<span id="cb15-133"><a href="#cb15-133" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb15-134"><a href="#cb15-134" aria-hidden="true" tabindex="-1"></a>Our sample should therefore allow us to detect differential pitch perception reliably for a conservatively chosen perturbation that reflects realistic conditions for tonogenesis, as identified by production data. We chose our most favourable slope duration (Δt = 140 ms, in line with the production data of Ting et al.) and our least favourable but realistic CF0 contrast: Δf0 = −10 against +10 Hz (<span class="in">`r round(st(140), 2)`</span> and +<span class="in">`r round(st(160), 2)`</span> ST relative to 150 Hz; a physical contrast of <span class="in">`r round(pert_10, 2)`</span> ST). At 140 ms, this contrast lies at the glissando threshold (&#39;t Hart et al. 1990), where the pitch movement itself just becomes audible: \|size\| × duration is <span class="in">`r round(abs(st(140)) * 0.14, 3)`</span> ST·s for −10 Hz and <span class="in">`r round(st(160) * 0.14, 3)`</span> ST·s for +10 Hz, against a threshold of <span class="in">`r glissando_k`</span> ST·s.</span>
+<span id="cb15-135"><a href="#cb15-135" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb15-136"><a href="#cb15-136" aria-hidden="true" tabindex="-1"></a>Comparing two conditions instead of the full factorial design simplifies the inferential model, which makes the simulation computationally feasible. The simplified model serves only to justify the sample size per data collection site. Because the confirmatory analyses use all 56 perturbed conditions, the justification is conservative.</span>
+<span id="cb15-137"><a href="#cb15-137" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb15-138"><a href="#cb15-138" aria-hidden="true" tabindex="-1"></a><span class="fu">## Target effects {#sec-targets}</span></span>
+<span id="cb15-139"><a href="#cb15-139" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb15-140"><a href="#cb15-140" aria-hidden="true" tabindex="-1"></a>No meta-analysis of the perception of CF0 exists, and the only previous study with comparable stimuli tested ten listeners (Hombert 1975). Following Lakens (2022), we therefore justify the sample size with a sensitivity analysis across expected effects from three sources: our pilot data, the original study, and a quantitative psychoacoustic model of the pitch listeners match to the beginning of a short f0 glide (d&#39;Alessandro, Rosset &amp; Rossi 1998). All effects are expressed as the proportion of the <span class="in">`r round(pert_10, 2)`</span>-ST contrast that listeners recover (Prec%). The pilot estimate is the primary target (@sec-nuisance).</span>
+<span id="cb15-141"><a href="#cb15-141" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb15-144"><a href="#cb15-144" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb15-145"><a href="#cb15-145" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: hombert</span></span>
+<span id="cb15-146"><a href="#cb15-146" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb15-147"><a href="#cb15-147" aria-hidden="true" tabindex="-1"></a>hombert <span class="ot">&lt;-</span> <span class="fu">read_csv</span>(<span class="fu">file.path</span>(data_dir, <span class="st">&quot;hombert.csv&quot;</span>))</span>
+<span id="cb15-148"><a href="#cb15-148" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb15-149"><a href="#cb15-149" aria-hidden="true" tabindex="-1"></a><span class="co"># Hombert&#39;s ±10 Hz perturbations, expressed as the proportion of the</span></span>
+<span id="cb15-150"><a href="#cb15-150" aria-hidden="true" tabindex="-1"></a><span class="co"># perturbation recovered (Prec%). Hombert used a 120 Hz baseline and we use</span></span>
+<span id="cb15-151"><a href="#cb15-151" aria-hidden="true" tabindex="-1"></a><span class="co"># 150 Hz, so effects are transferred via Prec% rather than in semitones.</span></span>
+<span id="cb15-152"><a href="#cb15-152" aria-hidden="true" tabindex="-1"></a>hombert_prec <span class="ot">&lt;-</span> hombert <span class="sc">|&gt;</span></span>
+<span id="cb15-153"><a href="#cb15-153" aria-hidden="true" tabindex="-1"></a>  <span class="fu">filter</span>(<span class="fu">abs</span>(target) <span class="sc">==</span> <span class="dv">10</span>) <span class="sc">|&gt;</span></span>
+<span id="cb15-154"><a href="#cb15-154" aria-hidden="true" tabindex="-1"></a>  dplyr<span class="sc">::</span><span class="fu">select</span>(target, slope_dur, val_st, target_st) <span class="sc">|&gt;</span></span>
+<span id="cb15-155"><a href="#cb15-155" aria-hidden="true" tabindex="-1"></a>  <span class="fu">pivot_wider</span>(<span class="at">names_from =</span> target, <span class="at">values_from =</span> <span class="fu">c</span>(val_st, target_st)) <span class="sc">|&gt;</span></span>
+<span id="cb15-156"><a href="#cb15-156" aria-hidden="true" tabindex="-1"></a>  <span class="fu">transmute</span>(slope_dur,</span>
+<span id="cb15-157"><a href="#cb15-157" aria-hidden="true" tabindex="-1"></a>            <span class="at">diff_st =</span> val_st_10 <span class="sc">-</span> <span class="st">`</span><span class="at">val_st_-10</span><span class="st">`</span>,</span>
+<span id="cb15-158"><a href="#cb15-158" aria-hidden="true" tabindex="-1"></a>            <span class="at">prec =</span> diff_st <span class="sc">/</span> (target_st_10 <span class="sc">-</span> <span class="st">`</span><span class="at">target_st_-10</span><span class="st">`</span>))</span>
+<span id="cb15-159"><a href="#cb15-159" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb15-160"><a href="#cb15-160" aria-hidden="true" tabindex="-1"></a><span class="co"># closest matched condition: same perturbation (±10 Hz), closest duration to 140 ms</span></span>
+<span id="cb15-161"><a href="#cb15-161" aria-hidden="true" tabindex="-1"></a>hombert_match_dur <span class="ot">&lt;-</span> hombert_prec<span class="sc">$</span>slope_dur[<span class="fu">which.min</span>(<span class="fu">abs</span>(hombert_prec<span class="sc">$</span>slope_dur <span class="sc">-</span> <span class="dv">140</span>))]</span>
+<span id="cb15-162"><a href="#cb15-162" aria-hidden="true" tabindex="-1"></a>hombert_match     <span class="ot">&lt;-</span> hombert_prec<span class="sc">$</span>prec[hombert_prec<span class="sc">$</span>slope_dur <span class="sc">==</span> hombert_match_dur]</span>
+<span id="cb15-163"><a href="#cb15-163" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb15-164"><a href="#cb15-164" aria-hidden="true" tabindex="-1"></a><span class="co"># Psychoacoustic model: weighted time-average (WTA) model of onset pitch</span></span>
+<span id="cb15-165"><a href="#cb15-165" aria-hidden="true" tabindex="-1"></a><span class="co"># (wta_pitch() in discrete_helpers.R). Predicted difference between +10 and</span></span>
+<span id="cb15-166"><a href="#cb15-166" aria-hidden="true" tabindex="-1"></a><span class="co"># -10 Hz at 140 ms, as a proportion of the physical contrast (Prec%).</span></span>
+<span id="cb15-167"><a href="#cb15-167" aria-hidden="true" tabindex="-1"></a>model_prec <span class="ot">&lt;-</span> (<span class="fu">st</span>(<span class="fu">wta_pitch</span>(<span class="dv">10</span>, <span class="dv">140</span>)) <span class="sc">-</span> <span class="fu">st</span>(<span class="fu">wta_pitch</span>(<span class="sc">-</span><span class="dv">10</span>, <span class="dv">140</span>))) <span class="sc">/</span> pert_10</span>
 <span id="cb15-168"><a href="#cb15-168" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb15-169"><a href="#cb15-169" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
 <span id="cb15-170"><a href="#cb15-170" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb15-171"><a href="#cb15-171" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Hombert, ½ and ¼.** Hombert&#39;s closest matched condition is ±10 Hz at <span class="in">`r hombert_match_dur`</span> ms, in which listeners recovered <span class="in">`r scales::percent(hombert_match, accuracy = 1)`</span> of the perturbation. Because this estimate comes from a single study with ten listeners, and our pilot recovered considerably less, we use half and a quarter of this effect.</span>
-<span id="cb15-172"><a href="#cb15-172" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Psychoacoustic model.** d&#39;Alessandro et al.&#39;s (1998) weighted time-average model predicts the pitch listeners match to the beginning of a short f0 glide from auditory integration alone, i.e. without speech-specific compensation for coarticulation. Applied to our stimuli (see the descriptive supplement for details and a check against Hombert&#39;s data), it predicts that listeners recover <span class="in">`r scales::percent(model_prec, accuracy = 1)`</span> of the critical contrast. This model was fitted to musically trained listeners and overestimates the recovery of Hombert&#39;s untrained listeners, so it is the most optimistic of the target effects.</span>
-<span id="cb15-173"><a href="#cb15-173" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb15-176"><a href="#cb15-176" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
-<span id="cb15-177"><a href="#cb15-177" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: targets</span></span>
-<span id="cb15-178"><a href="#cb15-178" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb15-179"><a href="#cb15-179" aria-hidden="true" tabindex="-1"></a>targets <span class="ot">&lt;-</span> <span class="fu">tibble</span>(</span>
-<span id="cb15-180"><a href="#cb15-180" aria-hidden="true" tabindex="-1"></a>  <span class="at">scenario =</span> <span class="fu">c</span>(<span class="st">&quot;Pilot&quot;</span>, <span class="st">&quot;Hombert ½&quot;</span>, <span class="st">&quot;Hombert ¼&quot;</span>, <span class="st">&quot;Psychoacoustic model&quot;</span>),</span>
-<span id="cb15-181"><a href="#cb15-181" aria-hidden="true" tabindex="-1"></a>  <span class="at">source   =</span> <span class="fu">c</span>(<span class="st">&quot;pilot estimate (posterior draws)&quot;</span>,</span>
-<span id="cb15-182"><a href="#cb15-182" aria-hidden="true" tabindex="-1"></a>               <span class="fu">paste0</span>(<span class="st">&quot;½ × Hombert, ±10 Hz at &quot;</span>, hombert_match_dur, <span class="st">&quot; ms&quot;</span>),</span>
-<span id="cb15-183"><a href="#cb15-183" aria-hidden="true" tabindex="-1"></a>               <span class="fu">paste0</span>(<span class="st">&quot;¼ × Hombert, ±10 Hz at &quot;</span>, hombert_match_dur, <span class="st">&quot; ms&quot;</span>),</span>
-<span id="cb15-184"><a href="#cb15-184" aria-hidden="true" tabindex="-1"></a>               <span class="st">&quot;WTA model of onset pitch (d&#39;Alessandro et al. 1998)&quot;</span>),</span>
-<span id="cb15-185"><a href="#cb15-185" aria-hidden="true" tabindex="-1"></a>  <span class="at">prec     =</span> <span class="fu">c</span>(<span class="cn">NA</span>, hombert_match <span class="sc">/</span> <span class="dv">2</span>, hombert_match <span class="sc">/</span> <span class="dv">4</span>, model_prec)</span>
-<span id="cb15-186"><a href="#cb15-186" aria-hidden="true" tabindex="-1"></a>) <span class="sc">|&gt;</span></span>
-<span id="cb15-187"><a href="#cb15-187" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(<span class="at">beta =</span> prec <span class="sc">*</span> pert_10,   <span class="co"># difference -10 vs +10 Hz in ST; NA = drawn from the pilot posterior</span></span>
-<span id="cb15-188"><a href="#cb15-188" aria-hidden="true" tabindex="-1"></a>         <span class="at">scenario =</span> <span class="fu">factor</span>(scenario, <span class="at">levels =</span> scenario))</span>
-<span id="cb15-189"><a href="#cb15-189" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb15-190"><a href="#cb15-190" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb15-191"><a href="#cb15-191" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb15-192"><a href="#cb15-192" aria-hidden="true" tabindex="-1"></a><span class="fu">## Nuisance parameters from the pilot {#sec-nuisance}</span></span>
-<span id="cb15-193"><a href="#cb15-193" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb15-194"><a href="#cb15-194" aria-hidden="true" tabindex="-1"></a>The pilot provides the primary target effect as well as the parameters that are used in all scenarios: the mean percept in the two critical cells, the between-participant variation in this mean and in the effect (and their correlation), and the participant-specific residual noise (its typical size and its variation between participants).</span>
-<span id="cb15-195"><a href="#cb15-195" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb15-196"><a href="#cb15-196" aria-hidden="true" tabindex="-1"></a>All parameters are taken from the full-design model M1 (monotonic Δf0 × monotonic Δt, the pre-registered starting model) fitted with the discrete likelihood in the model-comparison supplement. Compared with a model of the two critical cells only, this model uses about 30 times as many responses per participant, so the variance components and in particular the participant-specific residual scales are much better identified. For each posterior draw, we simulate 1,000 new participants from the fitted random-effect distribution, predict their mean percept in both cells, and compute the implied cell mean, effect, between-participant SDs and correlation. The residual-scale parameters come from the same draw, so that each simulated data set uses one joint draw from the pilot posterior.</span>
-<span id="cb15-197"><a href="#cb15-197" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb15-200"><a href="#cb15-200" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
-<span id="cb15-201"><a href="#cb15-201" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: parameter-extraction</span></span>
-<span id="cb15-202"><a href="#cb15-202" aria-hidden="true" tabindex="-1"></a><span class="co"># &gt;&gt;&gt; FLAG: requires the discrete fit of M1 from script 04 (file below). Render</span></span>
-<span id="cb15-203"><a href="#cb15-203" aria-hidden="true" tabindex="-1"></a><span class="co"># script 04 first.</span></span>
-<span id="cb15-204"><a href="#cb15-204" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb15-205"><a href="#cb15-205" aria-hidden="true" tabindex="-1"></a>full_file <span class="ot">&lt;-</span> <span class="fu">file.path</span>(model_dir, <span class="st">&quot;Q1_M1_discrete.rds&quot;</span>)</span>
-<span id="cb15-206"><a href="#cb15-206" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> (<span class="sc">!</span><span class="fu">file.exists</span>(full_file)) {</span>
-<span id="cb15-207"><a href="#cb15-207" aria-hidden="true" tabindex="-1"></a>  <span class="fu">stop</span>(<span class="st">&quot;Model file &quot;</span>, full_file, <span class="st">&quot; not found. Render 04_model_comparison_supplement.qmd first.&quot;</span>)</span>
-<span id="cb15-208"><a href="#cb15-208" aria-hidden="true" tabindex="-1"></a>}</span>
-<span id="cb15-209"><a href="#cb15-209" aria-hidden="true" tabindex="-1"></a>xmdl_full <span class="ot">&lt;-</span> <span class="fu">readRDS</span>(full_file)</span>
-<span id="cb15-210"><a href="#cb15-210" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb15-211"><a href="#cb15-211" aria-hidden="true" tabindex="-1"></a><span class="co"># joint posterior draws of all simulation parameters</span></span>
-<span id="cb15-212"><a href="#cb15-212" aria-hidden="true" tabindex="-1"></a><span class="co"># (critical_contrast_draws() in discrete_helpers.R: 1000 new participants per</span></span>
-<span id="cb15-213"><a href="#cb15-213" aria-hidden="true" tabindex="-1"></a><span class="co"># draw, 2000 draws)</span></span>
-<span id="cb15-214"><a href="#cb15-214" aria-hidden="true" tabindex="-1"></a>par_draws <span class="ot">&lt;-</span> <span class="fu">critical_contrast_draws</span>(xmdl_full, <span class="at">n_new =</span> <span class="dv">1000</span>, <span class="at">n_draws =</span> <span class="dv">2000</span>)</span>
-<span id="cb15-215"><a href="#cb15-215" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb15-216"><a href="#cb15-216" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb15-217"><a href="#cb15-217" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb15-220"><a href="#cb15-220" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
-<span id="cb15-221"><a href="#cb15-221" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: tbl-nuisance</span></span>
-<span id="cb15-222"><a href="#cb15-222" aria-hidden="true" tabindex="-1"></a><span class="co">#| tbl-cap: &quot;Posterior medians and 95% intervals of the pilot parameters used in the simulation.&quot;</span></span>
-<span id="cb15-223"><a href="#cb15-223" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb15-224"><a href="#cb15-224" aria-hidden="true" tabindex="-1"></a>par_draws <span class="sc">|&gt;</span></span>
-<span id="cb15-225"><a href="#cb15-225" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(<span class="at">sigma_typical =</span> <span class="fu">exp</span>(log_sigma), <span class="at">.after =</span> log_sigma) <span class="sc">|&gt;</span></span>
-<span id="cb15-226"><a href="#cb15-226" aria-hidden="true" tabindex="-1"></a>  <span class="fu">pivot_longer</span>(<span class="fu">everything</span>(), <span class="at">names_to =</span> <span class="st">&quot;parameter&quot;</span>) <span class="sc">|&gt;</span></span>
-<span id="cb15-227"><a href="#cb15-227" aria-hidden="true" tabindex="-1"></a>  <span class="fu">group_by</span>(parameter) <span class="sc">|&gt;</span></span>
-<span id="cb15-228"><a href="#cb15-228" aria-hidden="true" tabindex="-1"></a>  <span class="fu">summarise</span>(<span class="at">median =</span> <span class="fu">median</span>(value),</span>
-<span id="cb15-229"><a href="#cb15-229" aria-hidden="true" tabindex="-1"></a>            <span class="at">lower =</span> <span class="fu">quantile</span>(value, <span class="fl">0.025</span>),</span>
-<span id="cb15-230"><a href="#cb15-230" aria-hidden="true" tabindex="-1"></a>            <span class="at">upper =</span> <span class="fu">quantile</span>(value, <span class="fl">0.975</span>)) <span class="sc">|&gt;</span></span>
-<span id="cb15-231"><a href="#cb15-231" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(<span class="at">parameter =</span> <span class="fu">recode</span>(parameter,</span>
-<span id="cb15-232"><a href="#cb15-232" aria-hidden="true" tabindex="-1"></a>                            <span class="at">intercept     =</span> <span class="st">&quot;Mean percept of the two cells (ST)&quot;</span>,</span>
-<span id="cb15-233"><a href="#cb15-233" aria-hidden="true" tabindex="-1"></a>                            <span class="at">beta_pilot    =</span> <span class="st">&quot;Effect −10 vs +10 Hz (ST; Pilot scenario)&quot;</span>,</span>
-<span id="cb15-234"><a href="#cb15-234" aria-hidden="true" tabindex="-1"></a>                            <span class="at">ran_int       =</span> <span class="st">&quot;SD of participant intercepts (ST)&quot;</span>,</span>
-<span id="cb15-235"><a href="#cb15-235" aria-hidden="true" tabindex="-1"></a>                            <span class="at">ran_slope     =</span> <span class="st">&quot;SD of participant effects (ST)&quot;</span>,</span>
-<span id="cb15-236"><a href="#cb15-236" aria-hidden="true" tabindex="-1"></a>                            <span class="at">ran_cor       =</span> <span class="st">&quot;Intercept–effect correlation&quot;</span>,</span>
-<span id="cb15-237"><a href="#cb15-237" aria-hidden="true" tabindex="-1"></a>                            <span class="at">log_sigma     =</span> <span class="st">&quot;log residual SD of a typical participant&quot;</span>,</span>
-<span id="cb15-238"><a href="#cb15-238" aria-hidden="true" tabindex="-1"></a>                            <span class="at">sigma_typical =</span> <span class="st">&quot;Residual SD of a typical participant (ST)&quot;</span>,</span>
-<span id="cb15-239"><a href="#cb15-239" aria-hidden="true" tabindex="-1"></a>                            <span class="at">sd_log_sigma  =</span> <span class="st">&quot;Between-participant SD of log residual SD&quot;</span>),</span>
-<span id="cb15-240"><a href="#cb15-240" aria-hidden="true" tabindex="-1"></a>         <span class="fu">across</span>(<span class="fu">where</span>(is.numeric), \(x) <span class="fu">round</span>(x, <span class="dv">3</span>))) <span class="sc">|&gt;</span></span>
-<span id="cb15-241"><a href="#cb15-241" aria-hidden="true" tabindex="-1"></a>  <span class="fu">kable</span>()</span>
-<span id="cb15-242"><a href="#cb15-242" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb15-243"><a href="#cb15-243" aria-hidden="true" tabindex="-1"></a>pilot_prec <span class="ot">&lt;-</span> <span class="fu">median</span>(par_draws<span class="sc">$</span>beta_pilot) <span class="sc">/</span> pert_10</span>
-<span id="cb15-244"><a href="#cb15-244" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb15-245"><a href="#cb15-245" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb15-246"><a href="#cb15-246" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb15-247"><a href="#cb15-247" aria-hidden="true" tabindex="-1"></a>The pilot estimate corresponds to a Prec% of <span class="in">`r scales::percent(pilot_prec, accuracy = 1)`</span>. @tbl-targets summarises all target effects.</span>
-<span id="cb15-248"><a href="#cb15-248" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb15-251"><a href="#cb15-251" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
-<span id="cb15-252"><a href="#cb15-252" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: tbl-targets</span></span>
-<span id="cb15-253"><a href="#cb15-253" aria-hidden="true" tabindex="-1"></a><span class="co">#| tbl-cap: &quot;Target effects for the critical contrast (−10 vs +10 Hz at 140 ms), as the proportion of the perturbation recovered (Prec%) and as the difference between conditions in semitones.&quot;</span></span>
-<span id="cb15-254"><a href="#cb15-254" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb15-255"><a href="#cb15-255" aria-hidden="true" tabindex="-1"></a>targets <span class="sc">|&gt;</span></span>
-<span id="cb15-256"><a href="#cb15-256" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(<span class="at">prec =</span> <span class="fu">ifelse</span>(scenario <span class="sc">==</span> <span class="st">&quot;Pilot&quot;</span>, pilot_prec, prec),</span>
-<span id="cb15-257"><a href="#cb15-257" aria-hidden="true" tabindex="-1"></a>         <span class="at">beta =</span> <span class="fu">ifelse</span>(scenario <span class="sc">==</span> <span class="st">&quot;Pilot&quot;</span>, <span class="fu">median</span>(par_draws<span class="sc">$</span>beta_pilot), beta)) <span class="sc">|&gt;</span></span>
-<span id="cb15-258"><a href="#cb15-258" aria-hidden="true" tabindex="-1"></a>  <span class="fu">transmute</span>(<span class="at">Scenario =</span> scenario, <span class="at">Source =</span> source,</span>
-<span id="cb15-259"><a href="#cb15-259" aria-hidden="true" tabindex="-1"></a>            <span class="st">`</span><span class="at">Prec%</span><span class="st">`</span> <span class="ot">=</span> scales<span class="sc">::</span><span class="fu">percent</span>(prec, <span class="at">accuracy =</span> <span class="dv">1</span>),</span>
-<span id="cb15-260"><a href="#cb15-260" aria-hidden="true" tabindex="-1"></a>            <span class="st">`</span><span class="at">Difference (ST)</span><span class="st">`</span> <span class="ot">=</span> <span class="fu">round</span>(beta, <span class="dv">2</span>)) <span class="sc">|&gt;</span></span>
-<span id="cb15-261"><a href="#cb15-261" aria-hidden="true" tabindex="-1"></a>  <span class="fu">kable</span>()</span>
+<span id="cb15-173"><a href="#cb15-173" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb15-174"><a href="#cb15-174" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: tbl-hombert</span></span>
+<span id="cb15-175"><a href="#cb15-175" aria-hidden="true" tabindex="-1"></a><span class="co">#| tbl-cap: &quot;Hombert (1975), ±10 Hz perturbations: response difference (semitones re his 120 Hz baseline) and proportion of the perturbation recovered (Prec%), by slope duration.&quot;</span></span>
+<span id="cb15-176"><a href="#cb15-176" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb15-177"><a href="#cb15-177" aria-hidden="true" tabindex="-1"></a>hombert_prec <span class="sc">|&gt;</span></span>
+<span id="cb15-178"><a href="#cb15-178" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(<span class="st">`</span><span class="at">Response difference (ST)</span><span class="st">`</span> <span class="ot">=</span> <span class="fu">round</span>(diff_st, <span class="dv">2</span>),</span>
+<span id="cb15-179"><a href="#cb15-179" aria-hidden="true" tabindex="-1"></a>         <span class="st">`</span><span class="at">Prec%</span><span class="st">`</span> <span class="ot">=</span> scales<span class="sc">::</span><span class="fu">percent</span>(prec, <span class="at">accuracy =</span> <span class="dv">1</span>)) <span class="sc">|&gt;</span></span>
+<span id="cb15-180"><a href="#cb15-180" aria-hidden="true" tabindex="-1"></a>  dplyr<span class="sc">::</span><span class="fu">select</span>(<span class="st">`</span><span class="at">Slope duration (ms)</span><span class="st">`</span> <span class="ot">=</span> slope_dur, <span class="st">`</span><span class="at">Response difference (ST)</span><span class="st">`</span>, <span class="st">`</span><span class="at">Prec%</span><span class="st">`</span>) <span class="sc">|&gt;</span></span>
+<span id="cb15-181"><a href="#cb15-181" aria-hidden="true" tabindex="-1"></a>  <span class="fu">kable</span>()</span>
+<span id="cb15-182"><a href="#cb15-182" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb15-183"><a href="#cb15-183" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb15-184"><a href="#cb15-184" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb15-185"><a href="#cb15-185" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Hombert, ½ and ¼.** In Hombert&#39;s closest matched condition (±10 Hz at <span class="in">`r hombert_match_dur`</span> ms), listeners recovered <span class="in">`r scales::percent(hombert_match, accuracy = 1)`</span> of the perturbation. Hombert used a 120 Hz reference level, so we transfer the effect as a proportion of the perturbation rather than in semitones. Large replication projects plan for a fraction of a published effect, typically 50% (Camerer et al. 2018), because published effects tend to be inflated, and effects from very small samples are inflated particularly strongly (Gelman &amp; Carlin 2014). We therefore use half (Prec% = <span class="in">`r scales::percent(hombert_match / 2, accuracy = 1)`</span>) and a quarter (Prec% = <span class="in">`r scales::percent(hombert_match / 4, accuracy = 1)`</span>) of Hombert&#39;s effect.</span>
+<span id="cb15-186"><a href="#cb15-186" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Psychoacoustic model.** d&#39;Alessandro et al.&#39;s (1998) weighted time-average model predicts the pitch listeners match to the beginning of a short f0 glide from auditory integration alone, i.e. without speech-specific compensation for coarticulation. Applied to our stimuli (see the descriptive supplement for details and a check against Hombert&#39;s data), it predicts that listeners recover <span class="in">`r scales::percent(model_prec, accuracy = 1)`</span> of the critical contrast. This model was fitted to musically trained listeners and overestimates the recovery of Hombert&#39;s untrained listeners, so it is the most optimistic of the target effects.</span>
+<span id="cb15-187"><a href="#cb15-187" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb15-190"><a href="#cb15-190" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb15-191"><a href="#cb15-191" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: targets</span></span>
+<span id="cb15-192"><a href="#cb15-192" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb15-193"><a href="#cb15-193" aria-hidden="true" tabindex="-1"></a>targets <span class="ot">&lt;-</span> <span class="fu">tibble</span>(</span>
+<span id="cb15-194"><a href="#cb15-194" aria-hidden="true" tabindex="-1"></a>  <span class="at">scenario =</span> <span class="fu">c</span>(<span class="st">&quot;Pilot&quot;</span>, <span class="st">&quot;Hombert ½&quot;</span>, <span class="st">&quot;Hombert ¼&quot;</span>, <span class="st">&quot;Psychoacoustic model&quot;</span>),</span>
+<span id="cb15-195"><a href="#cb15-195" aria-hidden="true" tabindex="-1"></a>  <span class="at">source   =</span> <span class="fu">c</span>(<span class="st">&quot;pilot estimate (posterior draws)&quot;</span>,</span>
+<span id="cb15-196"><a href="#cb15-196" aria-hidden="true" tabindex="-1"></a>               <span class="fu">paste0</span>(<span class="st">&quot;½ × Hombert, ±10 Hz at &quot;</span>, hombert_match_dur, <span class="st">&quot; ms&quot;</span>),</span>
+<span id="cb15-197"><a href="#cb15-197" aria-hidden="true" tabindex="-1"></a>               <span class="fu">paste0</span>(<span class="st">&quot;¼ × Hombert, ±10 Hz at &quot;</span>, hombert_match_dur, <span class="st">&quot; ms&quot;</span>),</span>
+<span id="cb15-198"><a href="#cb15-198" aria-hidden="true" tabindex="-1"></a>               <span class="st">&quot;WTA model of onset pitch (d&#39;Alessandro et al. 1998)&quot;</span>),</span>
+<span id="cb15-199"><a href="#cb15-199" aria-hidden="true" tabindex="-1"></a>  <span class="at">prec     =</span> <span class="fu">c</span>(<span class="cn">NA</span>, hombert_match <span class="sc">/</span> <span class="dv">2</span>, hombert_match <span class="sc">/</span> <span class="dv">4</span>, model_prec)</span>
+<span id="cb15-200"><a href="#cb15-200" aria-hidden="true" tabindex="-1"></a>) <span class="sc">|&gt;</span></span>
+<span id="cb15-201"><a href="#cb15-201" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(<span class="at">beta =</span> prec <span class="sc">*</span> pert_10,   <span class="co"># difference -10 vs +10 Hz in ST; NA = drawn from the pilot posterior</span></span>
+<span id="cb15-202"><a href="#cb15-202" aria-hidden="true" tabindex="-1"></a>         <span class="at">scenario =</span> <span class="fu">factor</span>(scenario, <span class="at">levels =</span> scenario))</span>
+<span id="cb15-203"><a href="#cb15-203" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb15-204"><a href="#cb15-204" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb15-205"><a href="#cb15-205" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb15-206"><a href="#cb15-206" aria-hidden="true" tabindex="-1"></a><span class="fu">## Nuisance parameters from the pilot {#sec-nuisance}</span></span>
+<span id="cb15-207"><a href="#cb15-207" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb15-208"><a href="#cb15-208" aria-hidden="true" tabindex="-1"></a>The pilot provides the primary target effect as well as the parameters that are used in all scenarios: the mean percept in the two critical cells, the between-participant variation in this mean and in the effect (and their correlation), and the participant-specific residual noise (its typical size and its variation between participants).</span>
+<span id="cb15-209"><a href="#cb15-209" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb15-210"><a href="#cb15-210" aria-hidden="true" tabindex="-1"></a>All parameters are taken from the full-design model M1 (monotonic Δf0 × monotonic Δt, the pre-registered starting model) fitted with the discrete likelihood in the model-comparison supplement. Compared with a model of the two critical cells only, this model uses about 30 times as many responses per participant, so the variance components and in particular the participant-specific residual scales are much better identified. For each posterior draw, we simulate 1,000 new participants from the fitted random-effect distribution, predict their mean percept in both cells, and compute the implied cell mean, effect, between-participant SDs and correlation. The residual-scale parameters come from the same draw, so that each simulated data set uses one joint draw from the pilot posterior.</span>
+<span id="cb15-211"><a href="#cb15-211" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb15-214"><a href="#cb15-214" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb15-215"><a href="#cb15-215" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: parameter-extraction</span></span>
+<span id="cb15-216"><a href="#cb15-216" aria-hidden="true" tabindex="-1"></a><span class="co"># &gt;&gt;&gt; FLAG: requires the discrete fit of M1 from script 04 (file below). Render</span></span>
+<span id="cb15-217"><a href="#cb15-217" aria-hidden="true" tabindex="-1"></a><span class="co"># script 04 first.</span></span>
+<span id="cb15-218"><a href="#cb15-218" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb15-219"><a href="#cb15-219" aria-hidden="true" tabindex="-1"></a>full_file <span class="ot">&lt;-</span> <span class="fu">file.path</span>(model_dir, <span class="st">&quot;Q1_M1_discrete.rds&quot;</span>)</span>
+<span id="cb15-220"><a href="#cb15-220" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> (<span class="sc">!</span><span class="fu">file.exists</span>(full_file)) {</span>
+<span id="cb15-221"><a href="#cb15-221" aria-hidden="true" tabindex="-1"></a>  <span class="fu">stop</span>(<span class="st">&quot;Model file &quot;</span>, full_file, <span class="st">&quot; not found. Render 04_model_comparison_supplement.qmd first.&quot;</span>)</span>
+<span id="cb15-222"><a href="#cb15-222" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb15-223"><a href="#cb15-223" aria-hidden="true" tabindex="-1"></a>xmdl_full <span class="ot">&lt;-</span> <span class="fu">readRDS</span>(full_file)</span>
+<span id="cb15-224"><a href="#cb15-224" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb15-225"><a href="#cb15-225" aria-hidden="true" tabindex="-1"></a><span class="co"># joint posterior draws of all simulation parameters</span></span>
+<span id="cb15-226"><a href="#cb15-226" aria-hidden="true" tabindex="-1"></a><span class="co"># (critical_contrast_draws() in discrete_helpers.R: 1000 new participants per</span></span>
+<span id="cb15-227"><a href="#cb15-227" aria-hidden="true" tabindex="-1"></a><span class="co"># draw, 2000 draws)</span></span>
+<span id="cb15-228"><a href="#cb15-228" aria-hidden="true" tabindex="-1"></a>par_draws <span class="ot">&lt;-</span> <span class="fu">critical_contrast_draws</span>(xmdl_full, <span class="at">n_new =</span> <span class="dv">1000</span>, <span class="at">n_draws =</span> <span class="dv">2000</span>)</span>
+<span id="cb15-229"><a href="#cb15-229" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb15-230"><a href="#cb15-230" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb15-231"><a href="#cb15-231" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb15-234"><a href="#cb15-234" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb15-235"><a href="#cb15-235" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: tbl-nuisance</span></span>
+<span id="cb15-236"><a href="#cb15-236" aria-hidden="true" tabindex="-1"></a><span class="co">#| tbl-cap: &quot;Posterior medians and 95% intervals of the pilot parameters used in the simulation.&quot;</span></span>
+<span id="cb15-237"><a href="#cb15-237" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb15-238"><a href="#cb15-238" aria-hidden="true" tabindex="-1"></a>par_draws <span class="sc">|&gt;</span></span>
+<span id="cb15-239"><a href="#cb15-239" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(<span class="at">sigma_typical =</span> <span class="fu">exp</span>(log_sigma), <span class="at">.after =</span> log_sigma) <span class="sc">|&gt;</span></span>
+<span id="cb15-240"><a href="#cb15-240" aria-hidden="true" tabindex="-1"></a>  <span class="fu">pivot_longer</span>(<span class="fu">everything</span>(), <span class="at">names_to =</span> <span class="st">&quot;parameter&quot;</span>) <span class="sc">|&gt;</span></span>
+<span id="cb15-241"><a href="#cb15-241" aria-hidden="true" tabindex="-1"></a>  <span class="fu">group_by</span>(parameter) <span class="sc">|&gt;</span></span>
+<span id="cb15-242"><a href="#cb15-242" aria-hidden="true" tabindex="-1"></a>  <span class="fu">summarise</span>(<span class="at">median =</span> <span class="fu">median</span>(value),</span>
+<span id="cb15-243"><a href="#cb15-243" aria-hidden="true" tabindex="-1"></a>            <span class="at">lower =</span> <span class="fu">quantile</span>(value, <span class="fl">0.025</span>),</span>
+<span id="cb15-244"><a href="#cb15-244" aria-hidden="true" tabindex="-1"></a>            <span class="at">upper =</span> <span class="fu">quantile</span>(value, <span class="fl">0.975</span>)) <span class="sc">|&gt;</span></span>
+<span id="cb15-245"><a href="#cb15-245" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(<span class="at">parameter =</span> <span class="fu">recode</span>(parameter,</span>
+<span id="cb15-246"><a href="#cb15-246" aria-hidden="true" tabindex="-1"></a>                            <span class="at">intercept     =</span> <span class="st">&quot;Mean percept of the two cells (ST)&quot;</span>,</span>
+<span id="cb15-247"><a href="#cb15-247" aria-hidden="true" tabindex="-1"></a>                            <span class="at">beta_pilot    =</span> <span class="st">&quot;Effect −10 vs +10 Hz (ST; Pilot scenario)&quot;</span>,</span>
+<span id="cb15-248"><a href="#cb15-248" aria-hidden="true" tabindex="-1"></a>                            <span class="at">ran_int       =</span> <span class="st">&quot;SD of participant intercepts (ST)&quot;</span>,</span>
+<span id="cb15-249"><a href="#cb15-249" aria-hidden="true" tabindex="-1"></a>                            <span class="at">ran_slope     =</span> <span class="st">&quot;SD of participant effects (ST)&quot;</span>,</span>
+<span id="cb15-250"><a href="#cb15-250" aria-hidden="true" tabindex="-1"></a>                            <span class="at">ran_cor       =</span> <span class="st">&quot;Intercept–effect correlation&quot;</span>,</span>
+<span id="cb15-251"><a href="#cb15-251" aria-hidden="true" tabindex="-1"></a>                            <span class="at">log_sigma     =</span> <span class="st">&quot;log residual SD of a typical participant&quot;</span>,</span>
+<span id="cb15-252"><a href="#cb15-252" aria-hidden="true" tabindex="-1"></a>                            <span class="at">sigma_typical =</span> <span class="st">&quot;Residual SD of a typical participant (ST)&quot;</span>,</span>
+<span id="cb15-253"><a href="#cb15-253" aria-hidden="true" tabindex="-1"></a>                            <span class="at">sd_log_sigma  =</span> <span class="st">&quot;Between-participant SD of log residual SD&quot;</span>),</span>
+<span id="cb15-254"><a href="#cb15-254" aria-hidden="true" tabindex="-1"></a>         <span class="fu">across</span>(<span class="fu">where</span>(is.numeric), \(x) <span class="fu">round</span>(x, <span class="dv">3</span>))) <span class="sc">|&gt;</span></span>
+<span id="cb15-255"><a href="#cb15-255" aria-hidden="true" tabindex="-1"></a>  <span class="fu">kable</span>()</span>
+<span id="cb15-256"><a href="#cb15-256" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb15-257"><a href="#cb15-257" aria-hidden="true" tabindex="-1"></a>pilot_prec <span class="ot">&lt;-</span> <span class="fu">median</span>(par_draws<span class="sc">$</span>beta_pilot) <span class="sc">/</span> pert_10</span>
+<span id="cb15-258"><a href="#cb15-258" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb15-259"><a href="#cb15-259" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb15-260"><a href="#cb15-260" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb15-261"><a href="#cb15-261" aria-hidden="true" tabindex="-1"></a>**Pilot (primary target).** The full-design pilot model implies a difference of <span class="in">`r round(median(par_draws$beta_pilot), 2)`</span> ST <span class="sc">\[</span>95% CrI <span class="in">`r round(quantile(par_draws$beta_pilot, 0.025), 2)`</span>–<span class="in">`r round(quantile(par_draws$beta_pilot, 0.975), 2)`</span><span class="sc">\]</span> between −10 and +10 Hz at 140 ms, i.e. Prec% = <span class="in">`r scales::percent(pilot_prec, accuracy = 1)`</span>. To propagate the uncertainty of this estimate, each simulated data set uses one draw from its posterior distribution. Pilot estimates can be biased upwards when studies are followed up selectively (Albers &amp; Lakens 2018). However, our pilot yields the smallest of the target effects, so planning around it is conservative. @tbl-targets summarises all target effects.</span>
 <span id="cb15-262"><a href="#cb15-262" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb15-263"><a href="#cb15-263" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb15-264"><a href="#cb15-264" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb15-265"><a href="#cb15-265" aria-hidden="true" tabindex="-1"></a>For the pilot scenario, each simulated data set uses a posterior draw of the effect (jointly with the other parameters); the table shows the posterior median.</span>
-<span id="cb15-266"><a href="#cb15-266" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb15-267"><a href="#cb15-267" aria-hidden="true" tabindex="-1"></a><span class="fu">## Simulation {#sec-simulation}</span></span>
+<span id="cb15-265"><a href="#cb15-265" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb15-266"><a href="#cb15-266" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: tbl-targets</span></span>
+<span id="cb15-267"><a href="#cb15-267" aria-hidden="true" tabindex="-1"></a><span class="co">#| tbl-cap: &quot;Target effects for the critical contrast (−10 vs +10 Hz at 140 ms), as the proportion of the perturbation recovered (Prec%) and as the difference between conditions in semitones.&quot;</span></span>
 <span id="cb15-268"><a href="#cb15-268" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb15-269"><a href="#cb15-269" aria-hidden="true" tabindex="-1"></a>**Data generation.** For each target effect and each sample size (<span class="in">`r min(subjects)`</span>–<span class="in">`r max(subjects)`</span> participants per language, in steps of <span class="in">`r diff(subjects)[1]`</span>), we simulate <span class="in">`r n_sims`</span> data sets of the critical contrast with <span class="in">`r rep_n`</span> presentations per stimulus. Each simulated participant receives a random intercept and effect (correlated as in the pilot) and a residual SD drawn from the pilot&#39;s distribution of participant residual SDs. A continuous percept is drawn for every trial and recorded as the nearest slider position (5 Hz steps, 100–200 Hz), exactly as the slider would record it. The simulated data therefore reproduce the discreteness of the responses, the share of midpoint responses and the differences between consistent and noisy participants.</span>
-<span id="cb15-270"><a href="#cb15-270" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb15-271"><a href="#cb15-271" aria-hidden="true" tabindex="-1"></a>**Analysis.** Each simulated data set is analysed with the model planned for the main study: the discrete Gaussian with a residual scale by participant, by-participant random intercepts and slopes, and the priors of the pilot model (script 02). We compute the evidence ratio for a positive difference, i.e. the posterior probability of a positive difference divided by that of a negative difference (<span class="in">`brms::hypothesis()`</span>). A simulated study counts as successful if the evidence ratio exceeds <span class="in">`r criterion`</span>.</span>
-<span id="cb15-272"><a href="#cb15-272" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb15-275"><a href="#cb15-275" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
-<span id="cb15-276"><a href="#cb15-276" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: simulate-data-function</span></span>
-<span id="cb15-277"><a href="#cb15-277" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb15-278"><a href="#cb15-278" aria-hidden="true" tabindex="-1"></a><span class="co"># sim_slider_data() in discrete_helpers.R generates the data: participant</span></span>
-<span id="cb15-279"><a href="#cb15-279" aria-hidden="true" tabindex="-1"></a><span class="co"># effects and residual SDs drawn from the pilot distributions, a continuous</span></span>
-<span id="cb15-280"><a href="#cb15-280" aria-hidden="true" tabindex="-1"></a><span class="co"># percept per trial, recorded as the nearest slider position.</span></span>
-<span id="cb15-281"><a href="#cb15-281" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb15-282"><a href="#cb15-282" aria-hidden="true" tabindex="-1"></a><span class="co"># parameters at the posterior median, for checks and for compiling the model</span></span>
-<span id="cb15-283"><a href="#cb15-283" aria-hidden="true" tabindex="-1"></a>pars_median <span class="ot">&lt;-</span> par_draws <span class="sc">|&gt;</span> <span class="fu">summarise</span>(<span class="fu">across</span>(<span class="fu">everything</span>(), median))</span>
+<span id="cb15-269"><a href="#cb15-269" aria-hidden="true" tabindex="-1"></a>targets <span class="sc">|&gt;</span></span>
+<span id="cb15-270"><a href="#cb15-270" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(<span class="at">prec =</span> <span class="fu">ifelse</span>(scenario <span class="sc">==</span> <span class="st">&quot;Pilot&quot;</span>, pilot_prec, prec),</span>
+<span id="cb15-271"><a href="#cb15-271" aria-hidden="true" tabindex="-1"></a>         <span class="at">beta =</span> <span class="fu">ifelse</span>(scenario <span class="sc">==</span> <span class="st">&quot;Pilot&quot;</span>, <span class="fu">median</span>(par_draws<span class="sc">$</span>beta_pilot), beta)) <span class="sc">|&gt;</span></span>
+<span id="cb15-272"><a href="#cb15-272" aria-hidden="true" tabindex="-1"></a>  <span class="fu">transmute</span>(<span class="at">Scenario =</span> scenario, <span class="at">Source =</span> source,</span>
+<span id="cb15-273"><a href="#cb15-273" aria-hidden="true" tabindex="-1"></a>            <span class="st">`</span><span class="at">Prec%</span><span class="st">`</span> <span class="ot">=</span> scales<span class="sc">::</span><span class="fu">percent</span>(prec, <span class="at">accuracy =</span> <span class="dv">1</span>),</span>
+<span id="cb15-274"><a href="#cb15-274" aria-hidden="true" tabindex="-1"></a>            <span class="st">`</span><span class="at">Difference (ST)</span><span class="st">`</span> <span class="ot">=</span> <span class="fu">round</span>(beta, <span class="dv">2</span>)) <span class="sc">|&gt;</span></span>
+<span id="cb15-275"><a href="#cb15-275" aria-hidden="true" tabindex="-1"></a>  <span class="fu">kable</span>()</span>
+<span id="cb15-276"><a href="#cb15-276" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb15-277"><a href="#cb15-277" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb15-278"><a href="#cb15-278" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb15-279"><a href="#cb15-279" aria-hidden="true" tabindex="-1"></a>For the pilot scenario, each simulated data set uses a posterior draw of the effect (jointly with the other parameters); the table shows the posterior median.</span>
+<span id="cb15-280"><a href="#cb15-280" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb15-281"><a href="#cb15-281" aria-hidden="true" tabindex="-1"></a><span class="fu">## Simulation {#sec-simulation}</span></span>
+<span id="cb15-282"><a href="#cb15-282" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb15-283"><a href="#cb15-283" aria-hidden="true" tabindex="-1"></a>**Data generation.** All parameters other than the fixed target effects are taken jointly from the posterior of the full-design pilot model (@sec-nuisance); as Lakens (2022) notes, variance components for hierarchical designs typically have to come from earlier data. For each target effect and each sample size (<span class="in">`r min(subjects)`</span>–<span class="in">`r max(subjects)`</span> participants per language, in steps of <span class="in">`r diff(subjects)[1]`</span>), we simulate <span class="in">`r n_sims`</span> data sets of the critical contrast with <span class="in">`r rep_n`</span> presentations per stimulus. Each simulated participant receives a random intercept and effect (correlated as in the pilot) and a residual SD drawn from the pilot&#39;s distribution of participant residual SDs. A continuous percept is drawn for every trial and recorded as the nearest slider position (5 Hz steps, 100–200 Hz), exactly as the slider would record it. The simulated data therefore reproduce the discreteness of the responses, the share of midpoint responses and the differences between consistent and noisy participants.</span>
 <span id="cb15-284"><a href="#cb15-284" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb15-285"><a href="#cb15-285" aria-hidden="true" tabindex="-1"></a>sim_median <span class="ot">&lt;-</span> <span class="cf">function</span>(subj_n, <span class="at">b1 =</span> pars_median<span class="sc">$</span>beta_pilot) {</span>
-<span id="cb15-286"><a href="#cb15-286" aria-hidden="true" tabindex="-1"></a>  <span class="fu">sim_slider_data</span>(<span class="at">subj_n =</span> subj_n, <span class="at">rep_n =</span> rep_n, <span class="at">b0 =</span> pars_median<span class="sc">$</span>intercept, <span class="at">b1 =</span> b1,</span>
-<span id="cb15-287"><a href="#cb15-287" aria-hidden="true" tabindex="-1"></a>                  <span class="at">u0_sd =</span> pars_median<span class="sc">$</span>ran_int, <span class="at">u1_sd =</span> pars_median<span class="sc">$</span>ran_slope,</span>
-<span id="cb15-288"><a href="#cb15-288" aria-hidden="true" tabindex="-1"></a>                  <span class="at">r01 =</span> pars_median<span class="sc">$</span>ran_cor, <span class="at">log_sigma =</span> pars_median<span class="sc">$</span>log_sigma,</span>
-<span id="cb15-289"><a href="#cb15-289" aria-hidden="true" tabindex="-1"></a>                  <span class="at">sd_log_sigma =</span> pars_median<span class="sc">$</span>sd_log_sigma)</span>
-<span id="cb15-290"><a href="#cb15-290" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb15-285"><a href="#cb15-285" aria-hidden="true" tabindex="-1"></a>**Analysis.** Each simulated data set is analysed with the model planned for the main study: the discrete Gaussian with a residual scale by participant and by-participant random intercepts and slopes. The priors are those of the pilot model (script 02): Cauchy(0, 0.38) for the contrast and the by-participant SDs (half the difference implied by Rossi&#39;s one-third approximation), Cauchy(0, 2) for the intercept, and the residual-scale priors of the standard model (see <span class="in">`discrete_helpers.R`</span>). We compute the evidence ratio for a positive difference, i.e. the posterior probability that the difference is positive divided by the posterior probability that it is negative (<span class="in">`brms::hypothesis()`</span>). A simulated study counts as successful if the evidence ratio exceeds <span class="in">`r criterion`</span> (&quot;strong evidence&quot;). We determine the smallest sample size at which at least <span class="in">`r target_power * 100`</span>% of the simulated studies are successful (Lakens 2022).</span>
+<span id="cb15-286"><a href="#cb15-286" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb15-289"><a href="#cb15-289" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb15-290"><a href="#cb15-290" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: simulate-data-function</span></span>
 <span id="cb15-291"><a href="#cb15-291" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb15-292"><a href="#cb15-292" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb15-293"><a href="#cb15-293" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb15-296"><a href="#cb15-296" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
-<span id="cb15-297"><a href="#cb15-297" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: fig-sim-check</span></span>
-<span id="cb15-298"><a href="#cb15-298" aria-hidden="true" tabindex="-1"></a><span class="co">#| fig-cap: &quot;Check of the data generation: share of responses at each slider position in the two critical cells, observed in the pilot (grey bars) and in one simulated data set with 200 participants at the posterior median of the pilot parameters (points). Square-root scale.&quot;</span></span>
-<span id="cb15-299"><a href="#cb15-299" aria-hidden="true" tabindex="-1"></a><span class="co">#| fig-height: 3.5</span></span>
-<span id="cb15-300"><a href="#cb15-300" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb15-301"><a href="#cb15-301" aria-hidden="true" tabindex="-1"></a>pilot_crit <span class="ot">&lt;-</span> <span class="fu">read_csv</span>(<span class="fu">file.path</span>(data_dir, <span class="st">&quot;data_after_exclusion.csv&quot;</span>)) <span class="sc">|&gt;</span></span>
-<span id="cb15-302"><a href="#cb15-302" aria-hidden="true" tabindex="-1"></a>  <span class="fu">filter</span>(delta_t <span class="sc">==</span> <span class="dv">140</span>, delta_f_raw <span class="sc">%in%</span> <span class="fu">c</span>(<span class="sc">-</span><span class="dv">10</span>, <span class="dv">10</span>), <span class="sc">!</span><span class="fu">is.na</span>(response_f_rel_st))</span>
-<span id="cb15-303"><a href="#cb15-303" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb15-304"><a href="#cb15-304" aria-hidden="true" tabindex="-1"></a><span class="fu">set.seed</span>(<span class="dv">1</span>)</span>
-<span id="cb15-305"><a href="#cb15-305" aria-hidden="true" tabindex="-1"></a>sim_check <span class="ot">&lt;-</span> <span class="fu">sim_median</span>(<span class="dv">200</span>)</span>
-<span id="cb15-306"><a href="#cb15-306" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb15-307"><a href="#cb15-307" aria-hidden="true" tabindex="-1"></a><span class="fu">tibble</span>(<span class="at">hz =</span> slider_hz,</span>
-<span id="cb15-308"><a href="#cb15-308" aria-hidden="true" tabindex="-1"></a>       <span class="at">Pilot =</span> <span class="fu">position_share</span>(pilot_crit<span class="sc">$</span>response_f_rel_st),</span>
-<span id="cb15-309"><a href="#cb15-309" aria-hidden="true" tabindex="-1"></a>       <span class="at">Simulated =</span> <span class="fu">position_share</span>(sim_check<span class="sc">$</span>response_f_rel_st)) <span class="sc">|&gt;</span></span>
-<span id="cb15-310"><a href="#cb15-310" aria-hidden="true" tabindex="-1"></a>  <span class="fu">ggplot</span>(<span class="fu">aes</span>(<span class="at">x =</span> hz)) <span class="sc">+</span></span>
-<span id="cb15-311"><a href="#cb15-311" aria-hidden="true" tabindex="-1"></a>  <span class="fu">geom_col</span>(<span class="fu">aes</span>(<span class="at">y =</span> Pilot), <span class="at">fill =</span> <span class="st">&quot;grey80&quot;</span>, <span class="at">width =</span> <span class="dv">4</span>) <span class="sc">+</span></span>
-<span id="cb15-312"><a href="#cb15-312" aria-hidden="true" tabindex="-1"></a>  <span class="fu">geom_point</span>(<span class="fu">aes</span>(<span class="at">y =</span> Simulated), <span class="at">colour =</span> <span class="st">&quot;#B12A90&quot;</span>, <span class="at">size =</span> <span class="dv">2</span>) <span class="sc">+</span></span>
-<span id="cb15-313"><a href="#cb15-313" aria-hidden="true" tabindex="-1"></a>  <span class="fu">scale_x_continuous</span>(<span class="at">breaks =</span> <span class="fu">seq</span>(<span class="dv">100</span>, <span class="dv">200</span>, <span class="dv">20</span>)) <span class="sc">+</span></span>
-<span id="cb15-314"><a href="#cb15-314" aria-hidden="true" tabindex="-1"></a>  <span class="fu">scale_y_sqrt</span>(<span class="at">labels =</span> scales<span class="sc">::</span>percent) <span class="sc">+</span></span>
-<span id="cb15-315"><a href="#cb15-315" aria-hidden="true" tabindex="-1"></a>  <span class="fu">labs</span>(<span class="at">x =</span> <span class="st">&quot;slider position (Hz)&quot;</span>, <span class="at">y =</span> <span class="st">&quot;share of responses&quot;</span>)</span>
-<span id="cb15-316"><a href="#cb15-316" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb15-317"><a href="#cb15-317" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb15-318"><a href="#cb15-318" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb15-319"><a href="#cb15-319" aria-hidden="true" tabindex="-1"></a>The simulated data set has <span class="in">`r scales::percent(mean(sim_check$response_f == 150), accuracy = 1)`</span> midpoint responses, compared with <span class="in">`r scales::percent(mean(pilot_crit$response_f == 150), accuracy = 1)`</span> in the pilot&#39;s critical cells.</span>
+<span id="cb15-292"><a href="#cb15-292" aria-hidden="true" tabindex="-1"></a><span class="co"># sim_slider_data() in discrete_helpers.R generates the data: participant</span></span>
+<span id="cb15-293"><a href="#cb15-293" aria-hidden="true" tabindex="-1"></a><span class="co"># effects and residual SDs drawn from the pilot distributions, a continuous</span></span>
+<span id="cb15-294"><a href="#cb15-294" aria-hidden="true" tabindex="-1"></a><span class="co"># percept per trial, recorded as the nearest slider position.</span></span>
+<span id="cb15-295"><a href="#cb15-295" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb15-296"><a href="#cb15-296" aria-hidden="true" tabindex="-1"></a><span class="co"># parameters at the posterior median, for checks and for compiling the model</span></span>
+<span id="cb15-297"><a href="#cb15-297" aria-hidden="true" tabindex="-1"></a>pars_median <span class="ot">&lt;-</span> par_draws <span class="sc">|&gt;</span> <span class="fu">summarise</span>(<span class="fu">across</span>(<span class="fu">everything</span>(), median))</span>
+<span id="cb15-298"><a href="#cb15-298" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb15-299"><a href="#cb15-299" aria-hidden="true" tabindex="-1"></a>sim_median <span class="ot">&lt;-</span> <span class="cf">function</span>(subj_n, <span class="at">b1 =</span> pars_median<span class="sc">$</span>beta_pilot) {</span>
+<span id="cb15-300"><a href="#cb15-300" aria-hidden="true" tabindex="-1"></a>  <span class="fu">sim_slider_data</span>(<span class="at">subj_n =</span> subj_n, <span class="at">rep_n =</span> rep_n, <span class="at">b0 =</span> pars_median<span class="sc">$</span>intercept, <span class="at">b1 =</span> b1,</span>
+<span id="cb15-301"><a href="#cb15-301" aria-hidden="true" tabindex="-1"></a>                  <span class="at">u0_sd =</span> pars_median<span class="sc">$</span>ran_int, <span class="at">u1_sd =</span> pars_median<span class="sc">$</span>ran_slope,</span>
+<span id="cb15-302"><a href="#cb15-302" aria-hidden="true" tabindex="-1"></a>                  <span class="at">r01 =</span> pars_median<span class="sc">$</span>ran_cor, <span class="at">log_sigma =</span> pars_median<span class="sc">$</span>log_sigma,</span>
+<span id="cb15-303"><a href="#cb15-303" aria-hidden="true" tabindex="-1"></a>                  <span class="at">sd_log_sigma =</span> pars_median<span class="sc">$</span>sd_log_sigma)</span>
+<span id="cb15-304"><a href="#cb15-304" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb15-305"><a href="#cb15-305" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb15-306"><a href="#cb15-306" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb15-307"><a href="#cb15-307" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb15-310"><a href="#cb15-310" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb15-311"><a href="#cb15-311" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: fig-sim-check</span></span>
+<span id="cb15-312"><a href="#cb15-312" aria-hidden="true" tabindex="-1"></a><span class="co">#| fig-cap: &quot;Check of the data generation: share of responses at each slider position in the two critical cells, observed in the pilot (grey bars) and in one simulated data set with 200 participants at the posterior median of the pilot parameters (points). Square-root scale.&quot;</span></span>
+<span id="cb15-313"><a href="#cb15-313" aria-hidden="true" tabindex="-1"></a><span class="co">#| fig-height: 3.5</span></span>
+<span id="cb15-314"><a href="#cb15-314" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb15-315"><a href="#cb15-315" aria-hidden="true" tabindex="-1"></a>pilot_crit <span class="ot">&lt;-</span> <span class="fu">read_csv</span>(<span class="fu">file.path</span>(data_dir, <span class="st">&quot;data_after_exclusion.csv&quot;</span>)) <span class="sc">|&gt;</span></span>
+<span id="cb15-316"><a href="#cb15-316" aria-hidden="true" tabindex="-1"></a>  <span class="fu">filter</span>(delta_t <span class="sc">==</span> <span class="dv">140</span>, delta_f_raw <span class="sc">%in%</span> <span class="fu">c</span>(<span class="sc">-</span><span class="dv">10</span>, <span class="dv">10</span>), <span class="sc">!</span><span class="fu">is.na</span>(response_f_rel_st))</span>
+<span id="cb15-317"><a href="#cb15-317" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb15-318"><a href="#cb15-318" aria-hidden="true" tabindex="-1"></a><span class="fu">set.seed</span>(<span class="dv">1</span>)</span>
+<span id="cb15-319"><a href="#cb15-319" aria-hidden="true" tabindex="-1"></a>sim_check <span class="ot">&lt;-</span> <span class="fu">sim_median</span>(<span class="dv">200</span>)</span>
 <span id="cb15-320"><a href="#cb15-320" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb15-323"><a href="#cb15-323" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
-<span id="cb15-324"><a href="#cb15-324" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: run-simulation</span></span>
-<span id="cb15-325"><a href="#cb15-325" aria-hidden="true" tabindex="-1"></a><span class="co">#| results: hide</span></span>
-<span id="cb15-326"><a href="#cb15-326" aria-hidden="true" tabindex="-1"></a><span class="co"># &gt;&gt;&gt; FLAG: the run takes a long time (the bookkeeping table below reports the</span></span>
-<span id="cb15-327"><a href="#cb15-327" aria-hidden="true" tabindex="-1"></a><span class="co"># time per fit). Results are appended to one file per worker after every fit; if</span></span>
-<span id="cb15-328"><a href="#cb15-328" aria-hidden="true" tabindex="-1"></a><span class="co"># the run is interrupted, rendering again continues with the data sets that are</span></span>
-<span id="cb15-329"><a href="#cb15-329" aria-hidden="true" tabindex="-1"></a><span class="co"># still missing. Delete the results folder to start from scratch, e.g. after</span></span>
-<span id="cb15-330"><a href="#cb15-330" aria-hidden="true" tabindex="-1"></a><span class="co"># changing the parameters, priors or the simulation grid.</span></span>
-<span id="cb15-331"><a href="#cb15-331" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb15-332"><a href="#cb15-332" aria-hidden="true" tabindex="-1"></a><span class="co"># analysis model and priors (sim_formula(), sim_priors() in discrete_helpers.R):</span></span>
-<span id="cb15-333"><a href="#cb15-333" aria-hidden="true" tabindex="-1"></a><span class="co"># mean-structure priors as in the pilot model (script 02), residual scale as in</span></span>
-<span id="cb15-334"><a href="#cb15-334" aria-hidden="true" tabindex="-1"></a><span class="co"># all other scripts</span></span>
-<span id="cb15-335"><a href="#cb15-335" aria-hidden="true" tabindex="-1"></a>formula_sim <span class="ot">&lt;-</span> <span class="fu">sim_formula</span>()</span>
-<span id="cb15-336"><a href="#cb15-336" aria-hidden="true" tabindex="-1"></a>priors_sim  <span class="ot">&lt;-</span> <span class="fu">sim_priors</span>()</span>
-<span id="cb15-337"><a href="#cb15-337" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb15-338"><a href="#cb15-338" aria-hidden="true" tabindex="-1"></a>results_dir <span class="ot">&lt;-</span> <span class="fu">file.path</span>(data_dir, <span class="st">&quot;sample_size_simulation_discrete&quot;</span>)</span>
-<span id="cb15-339"><a href="#cb15-339" aria-hidden="true" tabindex="-1"></a><span class="fu">dir.create</span>(results_dir, <span class="at">showWarnings =</span> <span class="cn">FALSE</span>)</span>
-<span id="cb15-340"><a href="#cb15-340" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb15-341"><a href="#cb15-341" aria-hidden="true" tabindex="-1"></a><span class="co"># the full simulation grid; each row has its own seed</span></span>
-<span id="cb15-342"><a href="#cb15-342" aria-hidden="true" tabindex="-1"></a>sim_grid <span class="ot">&lt;-</span> <span class="fu">crossing</span>(targets <span class="sc">|&gt;</span> <span class="fu">mutate</span>(<span class="at">scenario =</span> <span class="fu">as.character</span>(scenario)) <span class="sc">|&gt;</span></span>
-<span id="cb15-343"><a href="#cb15-343" aria-hidden="true" tabindex="-1"></a>                       dplyr<span class="sc">::</span><span class="fu">select</span>(scenario, beta),</span>
-<span id="cb15-344"><a href="#cb15-344" aria-hidden="true" tabindex="-1"></a>                     <span class="at">subj_n =</span> subjects,</span>
-<span id="cb15-345"><a href="#cb15-345" aria-hidden="true" tabindex="-1"></a>                     <span class="at">sim =</span> <span class="fu">seq_len</span>(n_sims)) <span class="sc">|&gt;</span></span>
-<span id="cb15-346"><a href="#cb15-346" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(<span class="at">seed =</span> <span class="dv">1000</span> <span class="sc">+</span> <span class="fu">row_number</span>())</span>
-<span id="cb15-347"><a href="#cb15-347" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb15-348"><a href="#cb15-348" aria-hidden="true" tabindex="-1"></a>read_results <span class="ot">&lt;-</span> <span class="cf">function</span>() {</span>
-<span id="cb15-349"><a href="#cb15-349" aria-hidden="true" tabindex="-1"></a>  files <span class="ot">&lt;-</span> <span class="fu">list.files</span>(results_dir, <span class="at">pattern =</span> <span class="st">&quot;</span><span class="sc">\\</span><span class="st">.csv$&quot;</span>, <span class="at">full.names =</span> <span class="cn">TRUE</span>)</span>
-<span id="cb15-350"><a href="#cb15-350" aria-hidden="true" tabindex="-1"></a>  <span class="cf">if</span> (<span class="fu">length</span>(files) <span class="sc">==</span> <span class="dv">0</span>) <span class="fu">return</span>(<span class="fu">tibble</span>(<span class="at">seed =</span> <span class="fu">integer</span>()))</span>
-<span id="cb15-351"><a href="#cb15-351" aria-hidden="true" tabindex="-1"></a>  <span class="fu">map_dfr</span>(files, read_csv, <span class="at">show_col_types =</span> <span class="cn">FALSE</span>)</span>
-<span id="cb15-352"><a href="#cb15-352" aria-hidden="true" tabindex="-1"></a>}</span>
-<span id="cb15-353"><a href="#cb15-353" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb15-354"><a href="#cb15-354" aria-hidden="true" tabindex="-1"></a><span class="co"># one simulated study: draw parameters, simulate, fit, test</span></span>
-<span id="cb15-355"><a href="#cb15-355" aria-hidden="true" tabindex="-1"></a>run_one <span class="ot">&lt;-</span> <span class="cf">function</span>(template, scenario, beta, subj_n, sim, seed) {</span>
-<span id="cb15-356"><a href="#cb15-356" aria-hidden="true" tabindex="-1"></a>  <span class="fu">set.seed</span>(seed)</span>
-<span id="cb15-357"><a href="#cb15-357" aria-hidden="true" tabindex="-1"></a>  pd <span class="ot">&lt;-</span> par_draws[<span class="fu">sample</span>(<span class="fu">nrow</span>(par_draws), <span class="dv">1</span>), ]</span>
-<span id="cb15-358"><a href="#cb15-358" aria-hidden="true" tabindex="-1"></a>  <span class="co"># pilot scenario: effect drawn jointly with the other parameters</span></span>
-<span id="cb15-359"><a href="#cb15-359" aria-hidden="true" tabindex="-1"></a>  b1  <span class="ot">&lt;-</span> <span class="cf">if</span> (<span class="fu">is.na</span>(beta)) pd<span class="sc">$</span>beta_pilot <span class="cf">else</span> beta</span>
-<span id="cb15-360"><a href="#cb15-360" aria-hidden="true" tabindex="-1"></a>  dat <span class="ot">&lt;-</span> <span class="fu">sim_slider_data</span>(<span class="at">subj_n =</span> subj_n, <span class="at">rep_n =</span> rep_n, <span class="at">b0 =</span> pd<span class="sc">$</span>intercept, <span class="at">b1 =</span> b1,</span>
-<span id="cb15-361"><a href="#cb15-361" aria-hidden="true" tabindex="-1"></a>                         <span class="at">u0_sd =</span> pd<span class="sc">$</span>ran_int, <span class="at">u1_sd =</span> pd<span class="sc">$</span>ran_slope, <span class="at">r01 =</span> pd<span class="sc">$</span>ran_cor,</span>
-<span id="cb15-362"><a href="#cb15-362" aria-hidden="true" tabindex="-1"></a>                         <span class="at">log_sigma =</span> pd<span class="sc">$</span>log_sigma, <span class="at">sd_log_sigma =</span> pd<span class="sc">$</span>sd_log_sigma)</span>
-<span id="cb15-363"><a href="#cb15-363" aria-hidden="true" tabindex="-1"></a>  t0  <span class="ot">&lt;-</span> <span class="fu">Sys.time</span>()</span>
-<span id="cb15-364"><a href="#cb15-364" aria-hidden="true" tabindex="-1"></a>  fit <span class="ot">&lt;-</span> <span class="fu">update</span>(template, <span class="at">newdata =</span> dat, <span class="at">recompile =</span> <span class="cn">FALSE</span>,</span>
-<span id="cb15-365"><a href="#cb15-365" aria-hidden="true" tabindex="-1"></a>                <span class="at">chains =</span> <span class="dv">4</span>, <span class="at">cores =</span> <span class="dv">1</span>, <span class="at">iter =</span> <span class="dv">4000</span>, <span class="at">warmup =</span> <span class="dv">2000</span>, <span class="at">init =</span> <span class="dv">0</span>,</span>
-<span id="cb15-366"><a href="#cb15-366" aria-hidden="true" tabindex="-1"></a>                <span class="at">control =</span> <span class="fu">list</span>(<span class="at">adapt_delta =</span> <span class="fl">0.9</span>),</span>
-<span id="cb15-367"><a href="#cb15-367" aria-hidden="true" tabindex="-1"></a>                <span class="at">seed =</span> seed, <span class="at">refresh =</span> <span class="dv">0</span>)</span>
-<span id="cb15-368"><a href="#cb15-368" aria-hidden="true" tabindex="-1"></a>  secs <span class="ot">&lt;-</span> <span class="fu">as.numeric</span>(<span class="fu">difftime</span>(<span class="fu">Sys.time</span>(), t0, <span class="at">units =</span> <span class="st">&quot;secs&quot;</span>))</span>
-<span id="cb15-369"><a href="#cb15-369" aria-hidden="true" tabindex="-1"></a>  h  <span class="ot">&lt;-</span> <span class="fu">hypothesis</span>(fit, <span class="st">&quot;delta_f1 &gt; 0&quot;</span>)<span class="sc">$</span>hypothesis</span>
-<span id="cb15-370"><a href="#cb15-370" aria-hidden="true" tabindex="-1"></a>  np <span class="ot">&lt;-</span> <span class="fu">nuts_params</span>(fit)</span>
-<span id="cb15-371"><a href="#cb15-371" aria-hidden="true" tabindex="-1"></a>  <span class="fu">tibble</span>(scenario, <span class="at">beta =</span> b1, subj_n, sim, seed,</span>
-<span id="cb15-372"><a href="#cb15-372" aria-hidden="true" tabindex="-1"></a>         <span class="at">estimate   =</span> h<span class="sc">$</span>Estimate,</span>
-<span id="cb15-373"><a href="#cb15-373" aria-hidden="true" tabindex="-1"></a>         <span class="at">est_error  =</span> h<span class="sc">$</span>Est.Error,</span>
-<span id="cb15-374"><a href="#cb15-374" aria-hidden="true" tabindex="-1"></a>         <span class="at">evid_ratio =</span> h<span class="sc">$</span>Evid.Ratio,</span>
-<span id="cb15-375"><a href="#cb15-375" aria-hidden="true" tabindex="-1"></a>         <span class="at">post_prob  =</span> h<span class="sc">$</span>Post.Prob,</span>
-<span id="cb15-376"><a href="#cb15-376" aria-hidden="true" tabindex="-1"></a>         <span class="at">n_draws    =</span> <span class="fu">ndraws</span>(fit),</span>
-<span id="cb15-377"><a href="#cb15-377" aria-hidden="true" tabindex="-1"></a>         <span class="at">divergent  =</span> <span class="fu">sum</span>(np<span class="sc">$</span>Value[np<span class="sc">$</span>Parameter <span class="sc">==</span> <span class="st">&quot;divergent__&quot;</span>]),</span>
-<span id="cb15-378"><a href="#cb15-378" aria-hidden="true" tabindex="-1"></a>         <span class="at">max_rhat   =</span> <span class="fu">max</span>(<span class="fu">rhat</span>(fit), <span class="at">na.rm =</span> <span class="cn">TRUE</span>),</span>
-<span id="cb15-379"><a href="#cb15-379" aria-hidden="true" tabindex="-1"></a>         <span class="at">seconds    =</span> secs)</span>
-<span id="cb15-380"><a href="#cb15-380" aria-hidden="true" tabindex="-1"></a>}</span>
-<span id="cb15-381"><a href="#cb15-381" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb15-382"><a href="#cb15-382" aria-hidden="true" tabindex="-1"></a><span class="co"># one worker: compile the model once, then work through its share of the grid</span></span>
-<span id="cb15-383"><a href="#cb15-383" aria-hidden="true" tabindex="-1"></a>run_chunk <span class="ot">&lt;-</span> <span class="cf">function</span>(tasks, chunk_id) {</span>
-<span id="cb15-384"><a href="#cb15-384" aria-hidden="true" tabindex="-1"></a>  <span class="fu">source</span>(helper_file)   <span class="co"># helpers in the worker&#39;s session</span></span>
-<span id="cb15-385"><a href="#cb15-385" aria-hidden="true" tabindex="-1"></a>  template <span class="ot">&lt;-</span> brms<span class="sc">::</span><span class="fu">brm</span>(formula_sim, <span class="at">data =</span> <span class="fu">sim_median</span>(<span class="dv">20</span>), <span class="at">family =</span> <span class="fu">gaussian</span>(),</span>
-<span id="cb15-386"><a href="#cb15-386" aria-hidden="true" tabindex="-1"></a>                        <span class="at">prior =</span> priors_sim, <span class="at">backend =</span> <span class="st">&quot;cmdstanr&quot;</span>,</span>
-<span id="cb15-387"><a href="#cb15-387" aria-hidden="true" tabindex="-1"></a>                        <span class="at">chains =</span> <span class="dv">1</span>, <span class="at">iter =</span> <span class="dv">200</span>, <span class="at">init =</span> <span class="dv">0</span>, <span class="at">refresh =</span> <span class="dv">0</span>, <span class="at">seed =</span> <span class="dv">1</span>)</span>
-<span id="cb15-388"><a href="#cb15-388" aria-hidden="true" tabindex="-1"></a>  out_file <span class="ot">&lt;-</span> <span class="fu">file.path</span>(results_dir, <span class="fu">paste0</span>(<span class="st">&quot;chunk_&quot;</span>, chunk_id, <span class="st">&quot;_&quot;</span>,</span>
-<span id="cb15-389"><a href="#cb15-389" aria-hidden="true" tabindex="-1"></a>                                            <span class="fu">format</span>(<span class="fu">Sys.time</span>(), <span class="st">&quot;%Y%m%d%H%M%S&quot;</span>), <span class="st">&quot;.csv&quot;</span>))</span>
-<span id="cb15-390"><a href="#cb15-390" aria-hidden="true" tabindex="-1"></a>  <span class="cf">for</span> (i <span class="cf">in</span> <span class="fu">seq_len</span>(<span class="fu">nrow</span>(tasks))) {</span>
-<span id="cb15-391"><a href="#cb15-391" aria-hidden="true" tabindex="-1"></a>    res <span class="ot">&lt;-</span> <span class="fu">do.call</span>(run_one, <span class="fu">c</span>(<span class="fu">list</span>(<span class="at">template =</span> template), <span class="fu">as.list</span>(tasks[i, ])))</span>
-<span id="cb15-392"><a href="#cb15-392" aria-hidden="true" tabindex="-1"></a>    readr<span class="sc">::</span><span class="fu">write_csv</span>(res, out_file, <span class="at">append =</span> <span class="fu">file.exists</span>(out_file))</span>
-<span id="cb15-393"><a href="#cb15-393" aria-hidden="true" tabindex="-1"></a>  }</span>
-<span id="cb15-394"><a href="#cb15-394" aria-hidden="true" tabindex="-1"></a>  <span class="fu">invisible</span>(<span class="cn">NULL</span>)</span>
-<span id="cb15-395"><a href="#cb15-395" aria-hidden="true" tabindex="-1"></a>}</span>
-<span id="cb15-396"><a href="#cb15-396" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb15-397"><a href="#cb15-397" aria-hidden="true" tabindex="-1"></a>done  <span class="ot">&lt;-</span> <span class="fu">read_results</span>()</span>
-<span id="cb15-398"><a href="#cb15-398" aria-hidden="true" tabindex="-1"></a>todo  <span class="ot">&lt;-</span> <span class="fu">anti_join</span>(sim_grid, done <span class="sc">|&gt;</span> dplyr<span class="sc">::</span><span class="fu">select</span>(seed), <span class="at">by =</span> <span class="st">&quot;seed&quot;</span>)</span>
-<span id="cb15-399"><a href="#cb15-399" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb15-400"><a href="#cb15-400" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> (<span class="fu">nrow</span>(todo) <span class="sc">&gt;</span> <span class="dv">0</span>) {</span>
-<span id="cb15-401"><a href="#cb15-401" aria-hidden="true" tabindex="-1"></a>  <span class="co"># spread the remaining tasks evenly over the workers (shuffled, so that slow</span></span>
-<span id="cb15-402"><a href="#cb15-402" aria-hidden="true" tabindex="-1"></a>  <span class="co"># large-N fits do not all end up with the same worker)</span></span>
-<span id="cb15-403"><a href="#cb15-403" aria-hidden="true" tabindex="-1"></a>  <span class="fu">set.seed</span>(<span class="dv">42</span>)</span>
-<span id="cb15-404"><a href="#cb15-404" aria-hidden="true" tabindex="-1"></a>  todo   <span class="ot">&lt;-</span> todo[<span class="fu">sample</span>(<span class="fu">nrow</span>(todo)), ]</span>
-<span id="cb15-405"><a href="#cb15-405" aria-hidden="true" tabindex="-1"></a>  chunks <span class="ot">&lt;-</span> <span class="fu">split</span>(todo, <span class="fu">rep_len</span>(<span class="fu">seq_len</span>(n_workers), <span class="fu">nrow</span>(todo)))</span>
-<span id="cb15-406"><a href="#cb15-406" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb15-407"><a href="#cb15-407" aria-hidden="true" tabindex="-1"></a>  <span class="cf">if</span> (n_workers <span class="sc">&gt;</span> <span class="dv">1</span>) {</span>
-<span id="cb15-408"><a href="#cb15-408" aria-hidden="true" tabindex="-1"></a>    future<span class="sc">::</span><span class="fu">plan</span>(future<span class="sc">::</span>multisession, <span class="at">workers =</span> n_workers)</span>
-<span id="cb15-409"><a href="#cb15-409" aria-hidden="true" tabindex="-1"></a>    furrr<span class="sc">::</span><span class="fu">future_iwalk</span>(chunks, \(tasks, k) <span class="fu">run_chunk</span>(tasks, k),</span>
-<span id="cb15-410"><a href="#cb15-410" aria-hidden="true" tabindex="-1"></a>                        <span class="at">.options =</span> furrr<span class="sc">::</span><span class="fu">furrr_options</span>(<span class="at">seed =</span> <span class="cn">TRUE</span>,</span>
-<span id="cb15-411"><a href="#cb15-411" aria-hidden="true" tabindex="-1"></a>                                                        <span class="at">packages =</span> <span class="fu">c</span>(<span class="st">&quot;brms&quot;</span>, <span class="st">&quot;tidyverse&quot;</span>)))</span>
-<span id="cb15-412"><a href="#cb15-412" aria-hidden="true" tabindex="-1"></a>    future<span class="sc">::</span><span class="fu">plan</span>(future<span class="sc">::</span>sequential)</span>
-<span id="cb15-413"><a href="#cb15-413" aria-hidden="true" tabindex="-1"></a>  } <span class="cf">else</span> {</span>
-<span id="cb15-414"><a href="#cb15-414" aria-hidden="true" tabindex="-1"></a>    <span class="fu">iwalk</span>(chunks, \(tasks, k) <span class="fu">run_chunk</span>(tasks, k))</span>
-<span id="cb15-415"><a href="#cb15-415" aria-hidden="true" tabindex="-1"></a>  }</span>
-<span id="cb15-416"><a href="#cb15-416" aria-hidden="true" tabindex="-1"></a>}</span>
-<span id="cb15-417"><a href="#cb15-417" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb15-418"><a href="#cb15-418" aria-hidden="true" tabindex="-1"></a>sim_results <span class="ot">&lt;-</span> <span class="fu">read_results</span>() <span class="sc">|&gt;</span></span>
-<span id="cb15-419"><a href="#cb15-419" aria-hidden="true" tabindex="-1"></a>  <span class="fu">semi_join</span>(sim_grid, <span class="at">by =</span> <span class="fu">c</span>(<span class="st">&quot;scenario&quot;</span>, <span class="st">&quot;subj_n&quot;</span>, <span class="st">&quot;sim&quot;</span>, <span class="st">&quot;seed&quot;</span>)) <span class="sc">|&gt;</span></span>
-<span id="cb15-420"><a href="#cb15-420" aria-hidden="true" tabindex="-1"></a>  <span class="fu">distinct</span>(seed, <span class="at">.keep_all =</span> <span class="cn">TRUE</span>) <span class="sc">|&gt;</span></span>
-<span id="cb15-421"><a href="#cb15-421" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(<span class="at">scenario =</span> <span class="fu">factor</span>(scenario, <span class="at">levels =</span> <span class="fu">levels</span>(targets<span class="sc">$</span>scenario)))</span>
-<span id="cb15-422"><a href="#cb15-422" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb15-423"><a href="#cb15-423" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb15-424"><a href="#cb15-424" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb15-427"><a href="#cb15-427" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
-<span id="cb15-428"><a href="#cb15-428" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: tbl-sim-diagnostics</span></span>
-<span id="cb15-429"><a href="#cb15-429" aria-hidden="true" tabindex="-1"></a><span class="co">#| tbl-cap: &quot;Simulation bookkeeping: completed fits, fitting time and sampling problems.&quot;</span></span>
-<span id="cb15-430"><a href="#cb15-430" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb15-431"><a href="#cb15-431" aria-hidden="true" tabindex="-1"></a>sim_results <span class="sc">|&gt;</span></span>
-<span id="cb15-432"><a href="#cb15-432" aria-hidden="true" tabindex="-1"></a>  <span class="fu">summarise</span>(<span class="st">`</span><span class="at">Completed fits</span><span class="st">`</span> <span class="ot">=</span> <span class="fu">paste</span>(<span class="fu">n</span>(), <span class="st">&quot;of&quot;</span>, <span class="fu">nrow</span>(sim_grid)),</span>
-<span id="cb15-433"><a href="#cb15-433" aria-hidden="true" tabindex="-1"></a>            <span class="st">`</span><span class="at">Median seconds per fit</span><span class="st">`</span> <span class="ot">=</span> <span class="fu">round</span>(<span class="fu">median</span>(seconds), <span class="dv">1</span>),</span>
-<span id="cb15-434"><a href="#cb15-434" aria-hidden="true" tabindex="-1"></a>            <span class="st">`</span><span class="at">Total fitting time (hours, summed over workers)</span><span class="st">`</span> <span class="ot">=</span> <span class="fu">round</span>(<span class="fu">sum</span>(seconds) <span class="sc">/</span> <span class="dv">3600</span>, <span class="dv">1</span>),</span>
-<span id="cb15-435"><a href="#cb15-435" aria-hidden="true" tabindex="-1"></a>            <span class="st">`</span><span class="at">Fits with divergent transitions</span><span class="st">`</span> <span class="ot">=</span> <span class="fu">sum</span>(divergent <span class="sc">&gt;</span> <span class="dv">0</span>),</span>
-<span id="cb15-436"><a href="#cb15-436" aria-hidden="true" tabindex="-1"></a>            <span class="st">`</span><span class="at">Fits with max R̂ &gt; 1.01</span><span class="st">`</span> <span class="ot">=</span> <span class="fu">sum</span>(max_rhat <span class="sc">&gt;</span> <span class="fl">1.01</span>)) <span class="sc">|&gt;</span></span>
-<span id="cb15-437"><a href="#cb15-437" aria-hidden="true" tabindex="-1"></a>  <span class="fu">pivot_longer</span>(<span class="fu">everything</span>(), <span class="at">names_to =</span> <span class="st">&quot;Item&quot;</span>, <span class="at">values_to =</span> <span class="st">&quot;Value&quot;</span>,</span>
-<span id="cb15-438"><a href="#cb15-438" aria-hidden="true" tabindex="-1"></a>               <span class="at">values_transform =</span> as.character) <span class="sc">|&gt;</span></span>
-<span id="cb15-439"><a href="#cb15-439" aria-hidden="true" tabindex="-1"></a>  <span class="fu">kable</span>(<span class="at">col.names =</span> <span class="fu">c</span>(<span class="st">&quot;&quot;</span>, <span class="st">&quot;Value&quot;</span>))</span>
-<span id="cb15-440"><a href="#cb15-440" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb15-441"><a href="#cb15-441" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb15-442"><a href="#cb15-442" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb15-443"><a href="#cb15-443" aria-hidden="true" tabindex="-1"></a><span class="fu">## Results {#sec-results}</span></span>
+<span id="cb15-321"><a href="#cb15-321" aria-hidden="true" tabindex="-1"></a><span class="fu">tibble</span>(<span class="at">hz =</span> slider_hz,</span>
+<span id="cb15-322"><a href="#cb15-322" aria-hidden="true" tabindex="-1"></a>       <span class="at">Pilot =</span> <span class="fu">position_share</span>(pilot_crit<span class="sc">$</span>response_f_rel_st),</span>
+<span id="cb15-323"><a href="#cb15-323" aria-hidden="true" tabindex="-1"></a>       <span class="at">Simulated =</span> <span class="fu">position_share</span>(sim_check<span class="sc">$</span>response_f_rel_st)) <span class="sc">|&gt;</span></span>
+<span id="cb15-324"><a href="#cb15-324" aria-hidden="true" tabindex="-1"></a>  <span class="fu">ggplot</span>(<span class="fu">aes</span>(<span class="at">x =</span> hz)) <span class="sc">+</span></span>
+<span id="cb15-325"><a href="#cb15-325" aria-hidden="true" tabindex="-1"></a>  <span class="fu">geom_col</span>(<span class="fu">aes</span>(<span class="at">y =</span> Pilot), <span class="at">fill =</span> <span class="st">&quot;grey80&quot;</span>, <span class="at">width =</span> <span class="dv">4</span>) <span class="sc">+</span></span>
+<span id="cb15-326"><a href="#cb15-326" aria-hidden="true" tabindex="-1"></a>  <span class="fu">geom_point</span>(<span class="fu">aes</span>(<span class="at">y =</span> Simulated), <span class="at">colour =</span> <span class="st">&quot;#B12A90&quot;</span>, <span class="at">size =</span> <span class="dv">2</span>) <span class="sc">+</span></span>
+<span id="cb15-327"><a href="#cb15-327" aria-hidden="true" tabindex="-1"></a>  <span class="fu">scale_x_continuous</span>(<span class="at">breaks =</span> <span class="fu">seq</span>(<span class="dv">100</span>, <span class="dv">200</span>, <span class="dv">20</span>)) <span class="sc">+</span></span>
+<span id="cb15-328"><a href="#cb15-328" aria-hidden="true" tabindex="-1"></a>  <span class="fu">scale_y_sqrt</span>(<span class="at">labels =</span> scales<span class="sc">::</span>percent) <span class="sc">+</span></span>
+<span id="cb15-329"><a href="#cb15-329" aria-hidden="true" tabindex="-1"></a>  <span class="fu">labs</span>(<span class="at">x =</span> <span class="st">&quot;slider position (Hz)&quot;</span>, <span class="at">y =</span> <span class="st">&quot;share of responses&quot;</span>)</span>
+<span id="cb15-330"><a href="#cb15-330" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb15-331"><a href="#cb15-331" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb15-332"><a href="#cb15-332" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb15-333"><a href="#cb15-333" aria-hidden="true" tabindex="-1"></a>The simulated data set has <span class="in">`r scales::percent(mean(sim_check$response_f == 150), accuracy = 1)`</span> midpoint responses, compared with <span class="in">`r scales::percent(mean(pilot_crit$response_f == 150), accuracy = 1)`</span> in the pilot&#39;s critical cells.</span>
+<span id="cb15-334"><a href="#cb15-334" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb15-337"><a href="#cb15-337" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb15-338"><a href="#cb15-338" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: run-simulation</span></span>
+<span id="cb15-339"><a href="#cb15-339" aria-hidden="true" tabindex="-1"></a><span class="co">#| results: hide</span></span>
+<span id="cb15-340"><a href="#cb15-340" aria-hidden="true" tabindex="-1"></a><span class="co"># &gt;&gt;&gt; FLAG: the run takes a long time (the bookkeeping table below reports the</span></span>
+<span id="cb15-341"><a href="#cb15-341" aria-hidden="true" tabindex="-1"></a><span class="co"># time per fit). Results are appended to one file per worker after every fit; if</span></span>
+<span id="cb15-342"><a href="#cb15-342" aria-hidden="true" tabindex="-1"></a><span class="co"># the run is interrupted, rendering again continues with the data sets that are</span></span>
+<span id="cb15-343"><a href="#cb15-343" aria-hidden="true" tabindex="-1"></a><span class="co"># still missing. Delete the results folder to start from scratch, e.g. after</span></span>
+<span id="cb15-344"><a href="#cb15-344" aria-hidden="true" tabindex="-1"></a><span class="co"># changing the parameters, priors or the simulation grid.</span></span>
+<span id="cb15-345"><a href="#cb15-345" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb15-346"><a href="#cb15-346" aria-hidden="true" tabindex="-1"></a><span class="co"># analysis model and priors (sim_formula(), sim_priors() in discrete_helpers.R):</span></span>
+<span id="cb15-347"><a href="#cb15-347" aria-hidden="true" tabindex="-1"></a><span class="co"># mean-structure priors as in the pilot model (script 02), residual scale as in</span></span>
+<span id="cb15-348"><a href="#cb15-348" aria-hidden="true" tabindex="-1"></a><span class="co"># all other scripts</span></span>
+<span id="cb15-349"><a href="#cb15-349" aria-hidden="true" tabindex="-1"></a>formula_sim <span class="ot">&lt;-</span> <span class="fu">sim_formula</span>()</span>
+<span id="cb15-350"><a href="#cb15-350" aria-hidden="true" tabindex="-1"></a>priors_sim  <span class="ot">&lt;-</span> <span class="fu">sim_priors</span>()</span>
+<span id="cb15-351"><a href="#cb15-351" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb15-352"><a href="#cb15-352" aria-hidden="true" tabindex="-1"></a>results_dir <span class="ot">&lt;-</span> <span class="fu">file.path</span>(data_dir, <span class="st">&quot;sample_size_simulation_discrete&quot;</span>)</span>
+<span id="cb15-353"><a href="#cb15-353" aria-hidden="true" tabindex="-1"></a><span class="fu">dir.create</span>(results_dir, <span class="at">showWarnings =</span> <span class="cn">FALSE</span>)</span>
+<span id="cb15-354"><a href="#cb15-354" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb15-355"><a href="#cb15-355" aria-hidden="true" tabindex="-1"></a><span class="co"># the full simulation grid; each row has its own seed</span></span>
+<span id="cb15-356"><a href="#cb15-356" aria-hidden="true" tabindex="-1"></a>sim_grid <span class="ot">&lt;-</span> <span class="fu">crossing</span>(targets <span class="sc">|&gt;</span> <span class="fu">mutate</span>(<span class="at">scenario =</span> <span class="fu">as.character</span>(scenario)) <span class="sc">|&gt;</span></span>
+<span id="cb15-357"><a href="#cb15-357" aria-hidden="true" tabindex="-1"></a>                       dplyr<span class="sc">::</span><span class="fu">select</span>(scenario, beta),</span>
+<span id="cb15-358"><a href="#cb15-358" aria-hidden="true" tabindex="-1"></a>                     <span class="at">subj_n =</span> subjects,</span>
+<span id="cb15-359"><a href="#cb15-359" aria-hidden="true" tabindex="-1"></a>                     <span class="at">sim =</span> <span class="fu">seq_len</span>(n_sims)) <span class="sc">|&gt;</span></span>
+<span id="cb15-360"><a href="#cb15-360" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(<span class="at">seed =</span> <span class="dv">1000</span> <span class="sc">+</span> <span class="fu">row_number</span>())</span>
+<span id="cb15-361"><a href="#cb15-361" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb15-362"><a href="#cb15-362" aria-hidden="true" tabindex="-1"></a>read_results <span class="ot">&lt;-</span> <span class="cf">function</span>() {</span>
+<span id="cb15-363"><a href="#cb15-363" aria-hidden="true" tabindex="-1"></a>  files <span class="ot">&lt;-</span> <span class="fu">list.files</span>(results_dir, <span class="at">pattern =</span> <span class="st">&quot;</span><span class="sc">\\</span><span class="st">.csv$&quot;</span>, <span class="at">full.names =</span> <span class="cn">TRUE</span>)</span>
+<span id="cb15-364"><a href="#cb15-364" aria-hidden="true" tabindex="-1"></a>  <span class="cf">if</span> (<span class="fu">length</span>(files) <span class="sc">==</span> <span class="dv">0</span>) <span class="fu">return</span>(<span class="fu">tibble</span>(<span class="at">seed =</span> <span class="fu">integer</span>()))</span>
+<span id="cb15-365"><a href="#cb15-365" aria-hidden="true" tabindex="-1"></a>  <span class="fu">map_dfr</span>(files, read_csv, <span class="at">show_col_types =</span> <span class="cn">FALSE</span>)</span>
+<span id="cb15-366"><a href="#cb15-366" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb15-367"><a href="#cb15-367" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb15-368"><a href="#cb15-368" aria-hidden="true" tabindex="-1"></a><span class="co"># one simulated study: draw parameters, simulate, fit, test</span></span>
+<span id="cb15-369"><a href="#cb15-369" aria-hidden="true" tabindex="-1"></a>run_one <span class="ot">&lt;-</span> <span class="cf">function</span>(template, scenario, beta, subj_n, sim, seed) {</span>
+<span id="cb15-370"><a href="#cb15-370" aria-hidden="true" tabindex="-1"></a>  <span class="fu">set.seed</span>(seed)</span>
+<span id="cb15-371"><a href="#cb15-371" aria-hidden="true" tabindex="-1"></a>  pd <span class="ot">&lt;-</span> par_draws[<span class="fu">sample</span>(<span class="fu">nrow</span>(par_draws), <span class="dv">1</span>), ]</span>
+<span id="cb15-372"><a href="#cb15-372" aria-hidden="true" tabindex="-1"></a>  <span class="co"># pilot scenario: effect drawn jointly with the other parameters</span></span>
+<span id="cb15-373"><a href="#cb15-373" aria-hidden="true" tabindex="-1"></a>  b1  <span class="ot">&lt;-</span> <span class="cf">if</span> (<span class="fu">is.na</span>(beta)) pd<span class="sc">$</span>beta_pilot <span class="cf">else</span> beta</span>
+<span id="cb15-374"><a href="#cb15-374" aria-hidden="true" tabindex="-1"></a>  dat <span class="ot">&lt;-</span> <span class="fu">sim_slider_data</span>(<span class="at">subj_n =</span> subj_n, <span class="at">rep_n =</span> rep_n, <span class="at">b0 =</span> pd<span class="sc">$</span>intercept, <span class="at">b1 =</span> b1,</span>
+<span id="cb15-375"><a href="#cb15-375" aria-hidden="true" tabindex="-1"></a>                         <span class="at">u0_sd =</span> pd<span class="sc">$</span>ran_int, <span class="at">u1_sd =</span> pd<span class="sc">$</span>ran_slope, <span class="at">r01 =</span> pd<span class="sc">$</span>ran_cor,</span>
+<span id="cb15-376"><a href="#cb15-376" aria-hidden="true" tabindex="-1"></a>                         <span class="at">log_sigma =</span> pd<span class="sc">$</span>log_sigma, <span class="at">sd_log_sigma =</span> pd<span class="sc">$</span>sd_log_sigma)</span>
+<span id="cb15-377"><a href="#cb15-377" aria-hidden="true" tabindex="-1"></a>  t0  <span class="ot">&lt;-</span> <span class="fu">Sys.time</span>()</span>
+<span id="cb15-378"><a href="#cb15-378" aria-hidden="true" tabindex="-1"></a>  fit <span class="ot">&lt;-</span> <span class="fu">update</span>(template, <span class="at">newdata =</span> dat, <span class="at">recompile =</span> <span class="cn">FALSE</span>,</span>
+<span id="cb15-379"><a href="#cb15-379" aria-hidden="true" tabindex="-1"></a>                <span class="at">chains =</span> <span class="dv">4</span>, <span class="at">cores =</span> <span class="dv">1</span>, <span class="at">iter =</span> <span class="dv">4000</span>, <span class="at">warmup =</span> <span class="dv">2000</span>, <span class="at">init =</span> <span class="dv">0</span>,</span>
+<span id="cb15-380"><a href="#cb15-380" aria-hidden="true" tabindex="-1"></a>                <span class="at">control =</span> <span class="fu">list</span>(<span class="at">adapt_delta =</span> <span class="fl">0.9</span>),</span>
+<span id="cb15-381"><a href="#cb15-381" aria-hidden="true" tabindex="-1"></a>                <span class="at">seed =</span> seed, <span class="at">refresh =</span> <span class="dv">0</span>)</span>
+<span id="cb15-382"><a href="#cb15-382" aria-hidden="true" tabindex="-1"></a>  secs <span class="ot">&lt;-</span> <span class="fu">as.numeric</span>(<span class="fu">difftime</span>(<span class="fu">Sys.time</span>(), t0, <span class="at">units =</span> <span class="st">&quot;secs&quot;</span>))</span>
+<span id="cb15-383"><a href="#cb15-383" aria-hidden="true" tabindex="-1"></a>  h  <span class="ot">&lt;-</span> <span class="fu">hypothesis</span>(fit, <span class="st">&quot;delta_f1 &gt; 0&quot;</span>)<span class="sc">$</span>hypothesis</span>
+<span id="cb15-384"><a href="#cb15-384" aria-hidden="true" tabindex="-1"></a>  np <span class="ot">&lt;-</span> <span class="fu">nuts_params</span>(fit)</span>
+<span id="cb15-385"><a href="#cb15-385" aria-hidden="true" tabindex="-1"></a>  <span class="fu">tibble</span>(scenario, <span class="at">beta =</span> b1, subj_n, sim, seed,</span>
+<span id="cb15-386"><a href="#cb15-386" aria-hidden="true" tabindex="-1"></a>         <span class="at">estimate   =</span> h<span class="sc">$</span>Estimate,</span>
+<span id="cb15-387"><a href="#cb15-387" aria-hidden="true" tabindex="-1"></a>         <span class="at">est_error  =</span> h<span class="sc">$</span>Est.Error,</span>
+<span id="cb15-388"><a href="#cb15-388" aria-hidden="true" tabindex="-1"></a>         <span class="at">evid_ratio =</span> h<span class="sc">$</span>Evid.Ratio,</span>
+<span id="cb15-389"><a href="#cb15-389" aria-hidden="true" tabindex="-1"></a>         <span class="at">post_prob  =</span> h<span class="sc">$</span>Post.Prob,</span>
+<span id="cb15-390"><a href="#cb15-390" aria-hidden="true" tabindex="-1"></a>         <span class="at">n_draws    =</span> <span class="fu">ndraws</span>(fit),</span>
+<span id="cb15-391"><a href="#cb15-391" aria-hidden="true" tabindex="-1"></a>         <span class="at">divergent  =</span> <span class="fu">sum</span>(np<span class="sc">$</span>Value[np<span class="sc">$</span>Parameter <span class="sc">==</span> <span class="st">&quot;divergent__&quot;</span>]),</span>
+<span id="cb15-392"><a href="#cb15-392" aria-hidden="true" tabindex="-1"></a>         <span class="at">max_rhat   =</span> <span class="fu">max</span>(<span class="fu">rhat</span>(fit), <span class="at">na.rm =</span> <span class="cn">TRUE</span>),</span>
+<span id="cb15-393"><a href="#cb15-393" aria-hidden="true" tabindex="-1"></a>         <span class="at">seconds    =</span> secs)</span>
+<span id="cb15-394"><a href="#cb15-394" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb15-395"><a href="#cb15-395" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb15-396"><a href="#cb15-396" aria-hidden="true" tabindex="-1"></a><span class="co"># one worker: compile the model once, then work through its share of the grid</span></span>
+<span id="cb15-397"><a href="#cb15-397" aria-hidden="true" tabindex="-1"></a>run_chunk <span class="ot">&lt;-</span> <span class="cf">function</span>(tasks, chunk_id) {</span>
+<span id="cb15-398"><a href="#cb15-398" aria-hidden="true" tabindex="-1"></a>  <span class="fu">source</span>(helper_file)   <span class="co"># helpers in the worker&#39;s session</span></span>
+<span id="cb15-399"><a href="#cb15-399" aria-hidden="true" tabindex="-1"></a>  template <span class="ot">&lt;-</span> brms<span class="sc">::</span><span class="fu">brm</span>(formula_sim, <span class="at">data =</span> <span class="fu">sim_median</span>(<span class="dv">20</span>), <span class="at">family =</span> <span class="fu">gaussian</span>(),</span>
+<span id="cb15-400"><a href="#cb15-400" aria-hidden="true" tabindex="-1"></a>                        <span class="at">prior =</span> priors_sim, <span class="at">backend =</span> <span class="st">&quot;cmdstanr&quot;</span>,</span>
+<span id="cb15-401"><a href="#cb15-401" aria-hidden="true" tabindex="-1"></a>                        <span class="at">chains =</span> <span class="dv">1</span>, <span class="at">iter =</span> <span class="dv">200</span>, <span class="at">init =</span> <span class="dv">0</span>, <span class="at">refresh =</span> <span class="dv">0</span>, <span class="at">seed =</span> <span class="dv">1</span>)</span>
+<span id="cb15-402"><a href="#cb15-402" aria-hidden="true" tabindex="-1"></a>  out_file <span class="ot">&lt;-</span> <span class="fu">file.path</span>(results_dir, <span class="fu">paste0</span>(<span class="st">&quot;chunk_&quot;</span>, chunk_id, <span class="st">&quot;_&quot;</span>,</span>
+<span id="cb15-403"><a href="#cb15-403" aria-hidden="true" tabindex="-1"></a>                                            <span class="fu">format</span>(<span class="fu">Sys.time</span>(), <span class="st">&quot;%Y%m%d%H%M%S&quot;</span>), <span class="st">&quot;.csv&quot;</span>))</span>
+<span id="cb15-404"><a href="#cb15-404" aria-hidden="true" tabindex="-1"></a>  <span class="cf">for</span> (i <span class="cf">in</span> <span class="fu">seq_len</span>(<span class="fu">nrow</span>(tasks))) {</span>
+<span id="cb15-405"><a href="#cb15-405" aria-hidden="true" tabindex="-1"></a>    res <span class="ot">&lt;-</span> <span class="fu">do.call</span>(run_one, <span class="fu">c</span>(<span class="fu">list</span>(<span class="at">template =</span> template), <span class="fu">as.list</span>(tasks[i, ])))</span>
+<span id="cb15-406"><a href="#cb15-406" aria-hidden="true" tabindex="-1"></a>    readr<span class="sc">::</span><span class="fu">write_csv</span>(res, out_file, <span class="at">append =</span> <span class="fu">file.exists</span>(out_file))</span>
+<span id="cb15-407"><a href="#cb15-407" aria-hidden="true" tabindex="-1"></a>  }</span>
+<span id="cb15-408"><a href="#cb15-408" aria-hidden="true" tabindex="-1"></a>  <span class="fu">invisible</span>(<span class="cn">NULL</span>)</span>
+<span id="cb15-409"><a href="#cb15-409" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb15-410"><a href="#cb15-410" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb15-411"><a href="#cb15-411" aria-hidden="true" tabindex="-1"></a>done  <span class="ot">&lt;-</span> <span class="fu">read_results</span>()</span>
+<span id="cb15-412"><a href="#cb15-412" aria-hidden="true" tabindex="-1"></a>todo  <span class="ot">&lt;-</span> <span class="fu">anti_join</span>(sim_grid, done <span class="sc">|&gt;</span> dplyr<span class="sc">::</span><span class="fu">select</span>(seed), <span class="at">by =</span> <span class="st">&quot;seed&quot;</span>)</span>
+<span id="cb15-413"><a href="#cb15-413" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb15-414"><a href="#cb15-414" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> (<span class="fu">nrow</span>(todo) <span class="sc">&gt;</span> <span class="dv">0</span>) {</span>
+<span id="cb15-415"><a href="#cb15-415" aria-hidden="true" tabindex="-1"></a>  <span class="co"># spread the remaining tasks evenly over the workers (shuffled, so that slow</span></span>
+<span id="cb15-416"><a href="#cb15-416" aria-hidden="true" tabindex="-1"></a>  <span class="co"># large-N fits do not all end up with the same worker)</span></span>
+<span id="cb15-417"><a href="#cb15-417" aria-hidden="true" tabindex="-1"></a>  <span class="fu">set.seed</span>(<span class="dv">42</span>)</span>
+<span id="cb15-418"><a href="#cb15-418" aria-hidden="true" tabindex="-1"></a>  todo   <span class="ot">&lt;-</span> todo[<span class="fu">sample</span>(<span class="fu">nrow</span>(todo)), ]</span>
+<span id="cb15-419"><a href="#cb15-419" aria-hidden="true" tabindex="-1"></a>  chunks <span class="ot">&lt;-</span> <span class="fu">split</span>(todo, <span class="fu">rep_len</span>(<span class="fu">seq_len</span>(n_workers), <span class="fu">nrow</span>(todo)))</span>
+<span id="cb15-420"><a href="#cb15-420" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb15-421"><a href="#cb15-421" aria-hidden="true" tabindex="-1"></a>  <span class="cf">if</span> (n_workers <span class="sc">&gt;</span> <span class="dv">1</span>) {</span>
+<span id="cb15-422"><a href="#cb15-422" aria-hidden="true" tabindex="-1"></a>    future<span class="sc">::</span><span class="fu">plan</span>(future<span class="sc">::</span>multisession, <span class="at">workers =</span> n_workers)</span>
+<span id="cb15-423"><a href="#cb15-423" aria-hidden="true" tabindex="-1"></a>    furrr<span class="sc">::</span><span class="fu">future_iwalk</span>(chunks, \(tasks, k) <span class="fu">run_chunk</span>(tasks, k),</span>
+<span id="cb15-424"><a href="#cb15-424" aria-hidden="true" tabindex="-1"></a>                        <span class="at">.options =</span> furrr<span class="sc">::</span><span class="fu">furrr_options</span>(<span class="at">seed =</span> <span class="cn">TRUE</span>,</span>
+<span id="cb15-425"><a href="#cb15-425" aria-hidden="true" tabindex="-1"></a>                                                        <span class="at">packages =</span> <span class="fu">c</span>(<span class="st">&quot;brms&quot;</span>, <span class="st">&quot;tidyverse&quot;</span>)))</span>
+<span id="cb15-426"><a href="#cb15-426" aria-hidden="true" tabindex="-1"></a>    future<span class="sc">::</span><span class="fu">plan</span>(future<span class="sc">::</span>sequential)</span>
+<span id="cb15-427"><a href="#cb15-427" aria-hidden="true" tabindex="-1"></a>  } <span class="cf">else</span> {</span>
+<span id="cb15-428"><a href="#cb15-428" aria-hidden="true" tabindex="-1"></a>    <span class="fu">iwalk</span>(chunks, \(tasks, k) <span class="fu">run_chunk</span>(tasks, k))</span>
+<span id="cb15-429"><a href="#cb15-429" aria-hidden="true" tabindex="-1"></a>  }</span>
+<span id="cb15-430"><a href="#cb15-430" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb15-431"><a href="#cb15-431" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb15-432"><a href="#cb15-432" aria-hidden="true" tabindex="-1"></a>sim_results <span class="ot">&lt;-</span> <span class="fu">read_results</span>() <span class="sc">|&gt;</span></span>
+<span id="cb15-433"><a href="#cb15-433" aria-hidden="true" tabindex="-1"></a>  <span class="fu">semi_join</span>(sim_grid, <span class="at">by =</span> <span class="fu">c</span>(<span class="st">&quot;scenario&quot;</span>, <span class="st">&quot;subj_n&quot;</span>, <span class="st">&quot;sim&quot;</span>, <span class="st">&quot;seed&quot;</span>)) <span class="sc">|&gt;</span></span>
+<span id="cb15-434"><a href="#cb15-434" aria-hidden="true" tabindex="-1"></a>  <span class="fu">distinct</span>(seed, <span class="at">.keep_all =</span> <span class="cn">TRUE</span>) <span class="sc">|&gt;</span></span>
+<span id="cb15-435"><a href="#cb15-435" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(<span class="at">scenario =</span> <span class="fu">factor</span>(scenario, <span class="at">levels =</span> <span class="fu">levels</span>(targets<span class="sc">$</span>scenario)))</span>
+<span id="cb15-436"><a href="#cb15-436" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb15-437"><a href="#cb15-437" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb15-438"><a href="#cb15-438" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb15-441"><a href="#cb15-441" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb15-442"><a href="#cb15-442" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: tbl-sim-diagnostics</span></span>
+<span id="cb15-443"><a href="#cb15-443" aria-hidden="true" tabindex="-1"></a><span class="co">#| tbl-cap: &quot;Simulation bookkeeping: completed fits, fitting time and sampling problems.&quot;</span></span>
 <span id="cb15-444"><a href="#cb15-444" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb15-447"><a href="#cb15-447" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
-<span id="cb15-448"><a href="#cb15-448" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: power</span></span>
-<span id="cb15-449"><a href="#cb15-449" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb15-450"><a href="#cb15-450" aria-hidden="true" tabindex="-1"></a>power_tbl <span class="ot">&lt;-</span> sim_results <span class="sc">|&gt;</span></span>
-<span id="cb15-451"><a href="#cb15-451" aria-hidden="true" tabindex="-1"></a>  <span class="co"># an infinite ratio means all draws were positive; cap at the number of draws</span></span>
-<span id="cb15-452"><a href="#cb15-452" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(<span class="at">evid_ratio_capped =</span> <span class="fu">pmin</span>(evid_ratio, n_draws)) <span class="sc">|&gt;</span></span>
-<span id="cb15-453"><a href="#cb15-453" aria-hidden="true" tabindex="-1"></a>  <span class="fu">group_by</span>(scenario, subj_n) <span class="sc">|&gt;</span></span>
-<span id="cb15-454"><a href="#cb15-454" aria-hidden="true" tabindex="-1"></a>  <span class="fu">summarise</span>(</span>
-<span id="cb15-455"><a href="#cb15-455" aria-hidden="true" tabindex="-1"></a>    <span class="at">n_sims    =</span> <span class="fu">n</span>(),</span>
-<span id="cb15-456"><a href="#cb15-456" aria-hidden="true" tabindex="-1"></a>    <span class="at">hits      =</span> <span class="fu">sum</span>(evid_ratio <span class="sc">&gt;</span> criterion),</span>
-<span id="cb15-457"><a href="#cb15-457" aria-hidden="true" tabindex="-1"></a>    <span class="at">power     =</span> hits <span class="sc">/</span> n_sims,</span>
-<span id="cb15-458"><a href="#cb15-458" aria-hidden="true" tabindex="-1"></a>    <span class="at">lower     =</span> <span class="fu">binom.test</span>(hits, n_sims)<span class="sc">$</span>conf.int[<span class="dv">1</span>],</span>
-<span id="cb15-459"><a href="#cb15-459" aria-hidden="true" tabindex="-1"></a>    <span class="at">upper     =</span> <span class="fu">binom.test</span>(hits, n_sims)<span class="sc">$</span>conf.int[<span class="dv">2</span>],</span>
-<span id="cb15-460"><a href="#cb15-460" aria-hidden="true" tabindex="-1"></a>    <span class="at">median_er =</span> <span class="fu">median</span>(evid_ratio_capped),</span>
-<span id="cb15-461"><a href="#cb15-461" aria-hidden="true" tabindex="-1"></a>    <span class="at">q05_er    =</span> <span class="fu">quantile</span>(evid_ratio_capped, <span class="fl">0.05</span>),</span>
-<span id="cb15-462"><a href="#cb15-462" aria-hidden="true" tabindex="-1"></a>    <span class="at">.groups =</span> <span class="st">&quot;drop&quot;</span></span>
-<span id="cb15-463"><a href="#cb15-463" aria-hidden="true" tabindex="-1"></a>  )</span>
-<span id="cb15-464"><a href="#cb15-464" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb15-465"><a href="#cb15-465" aria-hidden="true" tabindex="-1"></a>required_n <span class="ot">&lt;-</span> power_tbl <span class="sc">|&gt;</span></span>
-<span id="cb15-466"><a href="#cb15-466" aria-hidden="true" tabindex="-1"></a>  <span class="fu">filter</span>(power <span class="sc">&gt;=</span> target_power) <span class="sc">|&gt;</span></span>
-<span id="cb15-467"><a href="#cb15-467" aria-hidden="true" tabindex="-1"></a>  <span class="fu">group_by</span>(scenario) <span class="sc">|&gt;</span></span>
-<span id="cb15-468"><a href="#cb15-468" aria-hidden="true" tabindex="-1"></a>  <span class="fu">slice_min</span>(subj_n, <span class="at">n =</span> <span class="dv">1</span>) <span class="sc">|&gt;</span></span>
-<span id="cb15-469"><a href="#cb15-469" aria-hidden="true" tabindex="-1"></a>  <span class="fu">ungroup</span>() <span class="sc">|&gt;</span></span>
-<span id="cb15-470"><a href="#cb15-470" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(<span class="at">recruit =</span> <span class="fu">ceiling</span>(subj_n <span class="sc">/</span> (<span class="dv">1</span> <span class="sc">-</span> exclusion_buffer)))</span>
-<span id="cb15-471"><a href="#cb15-471" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb15-472"><a href="#cb15-472" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb15-473"><a href="#cb15-473" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb15-476"><a href="#cb15-476" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
-<span id="cb15-477"><a href="#cb15-477" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: fig-power</span></span>
-<span id="cb15-478"><a href="#cb15-478" aria-hidden="true" tabindex="-1"></a><span class="co">#| fig-cap: !expr &#39;paste0(&quot;Proportion of simulated studies in which the evidence ratio for a positive difference exceeds &quot;, criterion, &quot;, by number of participants per language and target effect. Error bars: 95% binomial confidence intervals; dashed line: target of &quot;, target_power * 100, &quot;%.&quot;)&#39;</span></span>
-<span id="cb15-479"><a href="#cb15-479" aria-hidden="true" tabindex="-1"></a><span class="co">#| fig-height: 4</span></span>
-<span id="cb15-480"><a href="#cb15-480" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb15-481"><a href="#cb15-481" aria-hidden="true" tabindex="-1"></a><span class="fu">ggplot</span>(power_tbl, <span class="fu">aes</span>(<span class="at">x =</span> subj_n, <span class="at">y =</span> power, <span class="at">colour =</span> scenario)) <span class="sc">+</span></span>
-<span id="cb15-482"><a href="#cb15-482" aria-hidden="true" tabindex="-1"></a>  <span class="fu">geom_hline</span>(<span class="at">yintercept =</span> target_power, <span class="at">lty =</span> <span class="st">&quot;dashed&quot;</span>) <span class="sc">+</span></span>
-<span id="cb15-483"><a href="#cb15-483" aria-hidden="true" tabindex="-1"></a>  <span class="fu">geom_line</span>(<span class="at">linewidth =</span> <span class="dv">1</span>) <span class="sc">+</span></span>
-<span id="cb15-484"><a href="#cb15-484" aria-hidden="true" tabindex="-1"></a>  <span class="fu">geom_pointrange</span>(<span class="fu">aes</span>(<span class="at">ymin =</span> lower, <span class="at">ymax =</span> upper), <span class="at">size =</span> <span class="fl">0.3</span>) <span class="sc">+</span></span>
-<span id="cb15-485"><a href="#cb15-485" aria-hidden="true" tabindex="-1"></a>  <span class="fu">scale_x_continuous</span>(<span class="at">breaks =</span> subjects) <span class="sc">+</span></span>
-<span id="cb15-486"><a href="#cb15-486" aria-hidden="true" tabindex="-1"></a>  <span class="fu">scale_y_continuous</span>(<span class="at">labels =</span> scales<span class="sc">::</span>percent, <span class="at">limits =</span> <span class="fu">c</span>(<span class="dv">0</span>, <span class="dv">1</span>)) <span class="sc">+</span></span>
-<span id="cb15-487"><a href="#cb15-487" aria-hidden="true" tabindex="-1"></a>  <span class="fu">scale_colour_manual</span>(<span class="at">values =</span> <span class="fu">c</span>(<span class="st">&quot;#dd1c77&quot;</span>, <span class="st">&quot;#E69F00&quot;</span>, <span class="st">&quot;#F6C85F&quot;</span>, <span class="st">&quot;#31688E&quot;</span>)) <span class="sc">+</span></span>
-<span id="cb15-488"><a href="#cb15-488" aria-hidden="true" tabindex="-1"></a>  <span class="fu">labs</span>(<span class="at">x =</span> <span class="st">&quot;</span><span class="sc">\n</span><span class="st">participants per language&quot;</span>,</span>
-<span id="cb15-489"><a href="#cb15-489" aria-hidden="true" tabindex="-1"></a>       <span class="at">y =</span> <span class="fu">paste0</span>(<span class="st">&quot;simulations with evidence ratio &gt; &quot;</span>, criterion),</span>
-<span id="cb15-490"><a href="#cb15-490" aria-hidden="true" tabindex="-1"></a>       <span class="at">colour =</span> <span class="cn">NULL</span>) <span class="sc">+</span></span>
-<span id="cb15-491"><a href="#cb15-491" aria-hidden="true" tabindex="-1"></a>  <span class="fu">theme</span>(<span class="at">legend.position =</span> <span class="st">&quot;inside&quot;</span>, <span class="at">legend.position.inside =</span> <span class="fu">c</span>(<span class="fl">0.8</span>, <span class="fl">0.2</span>))</span>
-<span id="cb15-492"><a href="#cb15-492" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb15-493"><a href="#cb15-493" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb15-445"><a href="#cb15-445" aria-hidden="true" tabindex="-1"></a>sim_results <span class="sc">|&gt;</span></span>
+<span id="cb15-446"><a href="#cb15-446" aria-hidden="true" tabindex="-1"></a>  <span class="fu">summarise</span>(<span class="st">`</span><span class="at">Completed fits</span><span class="st">`</span> <span class="ot">=</span> <span class="fu">paste</span>(<span class="fu">n</span>(), <span class="st">&quot;of&quot;</span>, <span class="fu">nrow</span>(sim_grid)),</span>
+<span id="cb15-447"><a href="#cb15-447" aria-hidden="true" tabindex="-1"></a>            <span class="st">`</span><span class="at">Median seconds per fit</span><span class="st">`</span> <span class="ot">=</span> <span class="fu">round</span>(<span class="fu">median</span>(seconds), <span class="dv">1</span>),</span>
+<span id="cb15-448"><a href="#cb15-448" aria-hidden="true" tabindex="-1"></a>            <span class="st">`</span><span class="at">Total fitting time (hours, summed over workers)</span><span class="st">`</span> <span class="ot">=</span> <span class="fu">round</span>(<span class="fu">sum</span>(seconds) <span class="sc">/</span> <span class="dv">3600</span>, <span class="dv">1</span>),</span>
+<span id="cb15-449"><a href="#cb15-449" aria-hidden="true" tabindex="-1"></a>            <span class="st">`</span><span class="at">Fits with divergent transitions</span><span class="st">`</span> <span class="ot">=</span> <span class="fu">sum</span>(divergent <span class="sc">&gt;</span> <span class="dv">0</span>),</span>
+<span id="cb15-450"><a href="#cb15-450" aria-hidden="true" tabindex="-1"></a>            <span class="st">`</span><span class="at">Fits with max R̂ &gt; 1.01</span><span class="st">`</span> <span class="ot">=</span> <span class="fu">sum</span>(max_rhat <span class="sc">&gt;</span> <span class="fl">1.01</span>)) <span class="sc">|&gt;</span></span>
+<span id="cb15-451"><a href="#cb15-451" aria-hidden="true" tabindex="-1"></a>  <span class="fu">pivot_longer</span>(<span class="fu">everything</span>(), <span class="at">names_to =</span> <span class="st">&quot;Item&quot;</span>, <span class="at">values_to =</span> <span class="st">&quot;Value&quot;</span>,</span>
+<span id="cb15-452"><a href="#cb15-452" aria-hidden="true" tabindex="-1"></a>               <span class="at">values_transform =</span> as.character) <span class="sc">|&gt;</span></span>
+<span id="cb15-453"><a href="#cb15-453" aria-hidden="true" tabindex="-1"></a>  <span class="fu">kable</span>(<span class="at">col.names =</span> <span class="fu">c</span>(<span class="st">&quot;&quot;</span>, <span class="st">&quot;Value&quot;</span>))</span>
+<span id="cb15-454"><a href="#cb15-454" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb15-455"><a href="#cb15-455" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb15-456"><a href="#cb15-456" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb15-457"><a href="#cb15-457" aria-hidden="true" tabindex="-1"></a><span class="fu">## Results {#sec-results}</span></span>
+<span id="cb15-458"><a href="#cb15-458" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb15-461"><a href="#cb15-461" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb15-462"><a href="#cb15-462" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: power</span></span>
+<span id="cb15-463"><a href="#cb15-463" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb15-464"><a href="#cb15-464" aria-hidden="true" tabindex="-1"></a>power_tbl <span class="ot">&lt;-</span> sim_results <span class="sc">|&gt;</span></span>
+<span id="cb15-465"><a href="#cb15-465" aria-hidden="true" tabindex="-1"></a>  <span class="co"># an infinite ratio means all draws were positive; cap at the number of draws</span></span>
+<span id="cb15-466"><a href="#cb15-466" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(<span class="at">evid_ratio_capped =</span> <span class="fu">pmin</span>(evid_ratio, n_draws)) <span class="sc">|&gt;</span></span>
+<span id="cb15-467"><a href="#cb15-467" aria-hidden="true" tabindex="-1"></a>  <span class="fu">group_by</span>(scenario, subj_n) <span class="sc">|&gt;</span></span>
+<span id="cb15-468"><a href="#cb15-468" aria-hidden="true" tabindex="-1"></a>  <span class="fu">summarise</span>(</span>
+<span id="cb15-469"><a href="#cb15-469" aria-hidden="true" tabindex="-1"></a>    <span class="at">n_sims    =</span> <span class="fu">n</span>(),</span>
+<span id="cb15-470"><a href="#cb15-470" aria-hidden="true" tabindex="-1"></a>    <span class="at">hits      =</span> <span class="fu">sum</span>(evid_ratio <span class="sc">&gt;</span> criterion),</span>
+<span id="cb15-471"><a href="#cb15-471" aria-hidden="true" tabindex="-1"></a>    <span class="at">power     =</span> hits <span class="sc">/</span> n_sims,</span>
+<span id="cb15-472"><a href="#cb15-472" aria-hidden="true" tabindex="-1"></a>    <span class="at">lower     =</span> <span class="fu">binom.test</span>(hits, n_sims)<span class="sc">$</span>conf.int[<span class="dv">1</span>],</span>
+<span id="cb15-473"><a href="#cb15-473" aria-hidden="true" tabindex="-1"></a>    <span class="at">upper     =</span> <span class="fu">binom.test</span>(hits, n_sims)<span class="sc">$</span>conf.int[<span class="dv">2</span>],</span>
+<span id="cb15-474"><a href="#cb15-474" aria-hidden="true" tabindex="-1"></a>    <span class="at">median_er =</span> <span class="fu">median</span>(evid_ratio_capped),</span>
+<span id="cb15-475"><a href="#cb15-475" aria-hidden="true" tabindex="-1"></a>    <span class="at">q05_er    =</span> <span class="fu">quantile</span>(evid_ratio_capped, <span class="fl">0.05</span>),</span>
+<span id="cb15-476"><a href="#cb15-476" aria-hidden="true" tabindex="-1"></a>    <span class="at">.groups =</span> <span class="st">&quot;drop&quot;</span></span>
+<span id="cb15-477"><a href="#cb15-477" aria-hidden="true" tabindex="-1"></a>  )</span>
+<span id="cb15-478"><a href="#cb15-478" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb15-479"><a href="#cb15-479" aria-hidden="true" tabindex="-1"></a>required_n <span class="ot">&lt;-</span> power_tbl <span class="sc">|&gt;</span></span>
+<span id="cb15-480"><a href="#cb15-480" aria-hidden="true" tabindex="-1"></a>  <span class="fu">filter</span>(power <span class="sc">&gt;=</span> target_power) <span class="sc">|&gt;</span></span>
+<span id="cb15-481"><a href="#cb15-481" aria-hidden="true" tabindex="-1"></a>  <span class="fu">group_by</span>(scenario) <span class="sc">|&gt;</span></span>
+<span id="cb15-482"><a href="#cb15-482" aria-hidden="true" tabindex="-1"></a>  <span class="fu">slice_min</span>(subj_n, <span class="at">n =</span> <span class="dv">1</span>) <span class="sc">|&gt;</span></span>
+<span id="cb15-483"><a href="#cb15-483" aria-hidden="true" tabindex="-1"></a>  <span class="fu">ungroup</span>() <span class="sc">|&gt;</span></span>
+<span id="cb15-484"><a href="#cb15-484" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(<span class="at">recruit =</span> <span class="fu">ceiling</span>(subj_n <span class="sc">/</span> (<span class="dv">1</span> <span class="sc">-</span> exclusion_buffer)))</span>
+<span id="cb15-485"><a href="#cb15-485" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb15-486"><a href="#cb15-486" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb15-487"><a href="#cb15-487" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb15-490"><a href="#cb15-490" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb15-491"><a href="#cb15-491" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: fig-power</span></span>
+<span id="cb15-492"><a href="#cb15-492" aria-hidden="true" tabindex="-1"></a><span class="co">#| fig-cap: !expr &#39;paste0(&quot;Proportion of simulated studies in which the evidence ratio for a positive difference exceeds &quot;, criterion, &quot;, by number of participants per language and target effect. Error bars: 95% binomial confidence intervals; dashed line: target of &quot;, target_power * 100, &quot;%.&quot;)&#39;</span></span>
+<span id="cb15-493"><a href="#cb15-493" aria-hidden="true" tabindex="-1"></a><span class="co">#| fig-height: 4</span></span>
 <span id="cb15-494"><a href="#cb15-494" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb15-497"><a href="#cb15-497" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
-<span id="cb15-498"><a href="#cb15-498" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: tbl-required-n</span></span>
-<span id="cb15-499"><a href="#cb15-499" aria-hidden="true" tabindex="-1"></a><span class="co">#| tbl-cap: !expr paste0(&quot;Smallest simulated sample size per language at which at least &quot;, target_power * 100, &quot;% of simulated studies reach an evidence ratio above &quot;, criterion, &quot;, and the number to recruit given a &quot;, exclusion_buffer * 100, &quot;% exclusion buffer.&quot;)</span></span>
-<span id="cb15-500"><a href="#cb15-500" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb15-501"><a href="#cb15-501" aria-hidden="true" tabindex="-1"></a>targets <span class="sc">|&gt;</span></span>
-<span id="cb15-502"><a href="#cb15-502" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(<span class="at">prec =</span> <span class="fu">ifelse</span>(scenario <span class="sc">==</span> <span class="st">&quot;Pilot&quot;</span>, pilot_prec, prec),</span>
-<span id="cb15-503"><a href="#cb15-503" aria-hidden="true" tabindex="-1"></a>         <span class="at">beta =</span> <span class="fu">ifelse</span>(scenario <span class="sc">==</span> <span class="st">&quot;Pilot&quot;</span>, <span class="fu">median</span>(par_draws<span class="sc">$</span>beta_pilot), beta)) <span class="sc">|&gt;</span></span>
-<span id="cb15-504"><a href="#cb15-504" aria-hidden="true" tabindex="-1"></a>  dplyr<span class="sc">::</span><span class="fu">select</span>(scenario, prec, beta) <span class="sc">|&gt;</span></span>
-<span id="cb15-505"><a href="#cb15-505" aria-hidden="true" tabindex="-1"></a>  <span class="fu">left_join</span>(required_n <span class="sc">|&gt;</span> dplyr<span class="sc">::</span><span class="fu">select</span>(scenario, subj_n, power, recruit), <span class="at">by =</span> <span class="st">&quot;scenario&quot;</span>) <span class="sc">|&gt;</span></span>
-<span id="cb15-506"><a href="#cb15-506" aria-hidden="true" tabindex="-1"></a>  <span class="fu">transmute</span>(<span class="at">Scenario =</span> scenario,</span>
-<span id="cb15-507"><a href="#cb15-507" aria-hidden="true" tabindex="-1"></a>            <span class="st">`</span><span class="at">Prec%</span><span class="st">`</span> <span class="ot">=</span> scales<span class="sc">::</span><span class="fu">percent</span>(prec, <span class="at">accuracy =</span> <span class="dv">1</span>),</span>
-<span id="cb15-508"><a href="#cb15-508" aria-hidden="true" tabindex="-1"></a>            <span class="st">`</span><span class="at">Difference (ST)</span><span class="st">`</span> <span class="ot">=</span> <span class="fu">round</span>(beta, <span class="dv">2</span>),</span>
-<span id="cb15-509"><a href="#cb15-509" aria-hidden="true" tabindex="-1"></a>            <span class="st">`</span><span class="at">Participants needed</span><span class="st">`</span> <span class="ot">=</span> subj_n,</span>
-<span id="cb15-510"><a href="#cb15-510" aria-hidden="true" tabindex="-1"></a>            <span class="st">`</span><span class="at">Power at that N</span><span class="st">`</span> <span class="ot">=</span> scales<span class="sc">::</span><span class="fu">percent</span>(power, <span class="at">accuracy =</span> <span class="dv">1</span>),</span>
-<span id="cb15-511"><a href="#cb15-511" aria-hidden="true" tabindex="-1"></a>            <span class="st">`</span><span class="at">Participants to recruit</span><span class="st">`</span> <span class="ot">=</span> recruit) <span class="sc">|&gt;</span></span>
-<span id="cb15-512"><a href="#cb15-512" aria-hidden="true" tabindex="-1"></a>  <span class="fu">kable</span>()</span>
-<span id="cb15-513"><a href="#cb15-513" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb15-514"><a href="#cb15-514" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb15-515"><a href="#cb15-515" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb15-516"><a href="#cb15-516" aria-hidden="true" tabindex="-1"></a>Scenarios without an entry did not reach the target within the simulated range; extend <span class="in">`subjects`</span> upwards.</span>
-<span id="cb15-517"><a href="#cb15-517" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb15-518"><a href="#cb15-518" aria-hidden="true" tabindex="-1"></a><span class="fu"># Session information {.unnumbered}</span></span>
-<span id="cb15-519"><a href="#cb15-519" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb15-520"><a href="#cb15-520" aria-hidden="true" tabindex="-1"></a>::: {.callout-note collapse=&quot;true&quot;}</span>
-<span id="cb15-521"><a href="#cb15-521" aria-hidden="true" tabindex="-1"></a><span class="fu">## R session</span></span>
-<span id="cb15-522"><a href="#cb15-522" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb15-525"><a href="#cb15-525" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
-<span id="cb15-526"><a href="#cb15-526" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: session-info</span></span>
-<span id="cb15-527"><a href="#cb15-527" aria-hidden="true" tabindex="-1"></a><span class="co">#| echo: false</span></span>
-<span id="cb15-528"><a href="#cb15-528" aria-hidden="true" tabindex="-1"></a><span class="fu">sessionInfo</span>()</span>
-<span id="cb15-529"><a href="#cb15-529" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb15-530"><a href="#cb15-530" aria-hidden="true" tabindex="-1"></a>:::</span>
+<span id="cb15-495"><a href="#cb15-495" aria-hidden="true" tabindex="-1"></a><span class="fu">ggplot</span>(power_tbl, <span class="fu">aes</span>(<span class="at">x =</span> subj_n, <span class="at">y =</span> power, <span class="at">colour =</span> scenario)) <span class="sc">+</span></span>
+<span id="cb15-496"><a href="#cb15-496" aria-hidden="true" tabindex="-1"></a>  <span class="fu">geom_hline</span>(<span class="at">yintercept =</span> target_power, <span class="at">lty =</span> <span class="st">&quot;dashed&quot;</span>) <span class="sc">+</span></span>
+<span id="cb15-497"><a href="#cb15-497" aria-hidden="true" tabindex="-1"></a>  <span class="fu">geom_line</span>(<span class="at">linewidth =</span> <span class="dv">1</span>) <span class="sc">+</span></span>
+<span id="cb15-498"><a href="#cb15-498" aria-hidden="true" tabindex="-1"></a>  <span class="fu">geom_pointrange</span>(<span class="fu">aes</span>(<span class="at">ymin =</span> lower, <span class="at">ymax =</span> upper), <span class="at">size =</span> <span class="fl">0.3</span>) <span class="sc">+</span></span>
+<span id="cb15-499"><a href="#cb15-499" aria-hidden="true" tabindex="-1"></a>  <span class="fu">scale_x_continuous</span>(<span class="at">breaks =</span> subjects) <span class="sc">+</span></span>
+<span id="cb15-500"><a href="#cb15-500" aria-hidden="true" tabindex="-1"></a>  <span class="fu">scale_y_continuous</span>(<span class="at">labels =</span> scales<span class="sc">::</span>percent, <span class="at">limits =</span> <span class="fu">c</span>(<span class="dv">0</span>, <span class="dv">1</span>)) <span class="sc">+</span></span>
+<span id="cb15-501"><a href="#cb15-501" aria-hidden="true" tabindex="-1"></a>  <span class="fu">scale_colour_manual</span>(<span class="at">values =</span> <span class="fu">c</span>(<span class="st">&quot;#dd1c77&quot;</span>, <span class="st">&quot;#E69F00&quot;</span>, <span class="st">&quot;#F6C85F&quot;</span>, <span class="st">&quot;#31688E&quot;</span>)) <span class="sc">+</span></span>
+<span id="cb15-502"><a href="#cb15-502" aria-hidden="true" tabindex="-1"></a>  <span class="fu">labs</span>(<span class="at">x =</span> <span class="st">&quot;</span><span class="sc">\n</span><span class="st">participants per language&quot;</span>,</span>
+<span id="cb15-503"><a href="#cb15-503" aria-hidden="true" tabindex="-1"></a>       <span class="at">y =</span> <span class="fu">paste0</span>(<span class="st">&quot;simulations with evidence ratio &gt; &quot;</span>, criterion),</span>
+<span id="cb15-504"><a href="#cb15-504" aria-hidden="true" tabindex="-1"></a>       <span class="at">colour =</span> <span class="cn">NULL</span>) <span class="sc">+</span></span>
+<span id="cb15-505"><a href="#cb15-505" aria-hidden="true" tabindex="-1"></a>  <span class="fu">theme</span>(<span class="at">legend.position =</span> <span class="st">&quot;inside&quot;</span>, <span class="at">legend.position.inside =</span> <span class="fu">c</span>(<span class="fl">0.8</span>, <span class="fl">0.2</span>))</span>
+<span id="cb15-506"><a href="#cb15-506" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb15-507"><a href="#cb15-507" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb15-508"><a href="#cb15-508" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb15-511"><a href="#cb15-511" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb15-512"><a href="#cb15-512" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: tbl-required-n</span></span>
+<span id="cb15-513"><a href="#cb15-513" aria-hidden="true" tabindex="-1"></a><span class="co">#| tbl-cap: !expr paste0(&quot;Smallest simulated sample size per language at which at least &quot;, target_power * 100, &quot;% of simulated studies reach an evidence ratio above &quot;, criterion, &quot;, and the number to recruit given a &quot;, exclusion_buffer * 100, &quot;% exclusion buffer.&quot;)</span></span>
+<span id="cb15-514"><a href="#cb15-514" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb15-515"><a href="#cb15-515" aria-hidden="true" tabindex="-1"></a>targets <span class="sc">|&gt;</span></span>
+<span id="cb15-516"><a href="#cb15-516" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(<span class="at">prec =</span> <span class="fu">ifelse</span>(scenario <span class="sc">==</span> <span class="st">&quot;Pilot&quot;</span>, pilot_prec, prec),</span>
+<span id="cb15-517"><a href="#cb15-517" aria-hidden="true" tabindex="-1"></a>         <span class="at">beta =</span> <span class="fu">ifelse</span>(scenario <span class="sc">==</span> <span class="st">&quot;Pilot&quot;</span>, <span class="fu">median</span>(par_draws<span class="sc">$</span>beta_pilot), beta)) <span class="sc">|&gt;</span></span>
+<span id="cb15-518"><a href="#cb15-518" aria-hidden="true" tabindex="-1"></a>  dplyr<span class="sc">::</span><span class="fu">select</span>(scenario, prec, beta) <span class="sc">|&gt;</span></span>
+<span id="cb15-519"><a href="#cb15-519" aria-hidden="true" tabindex="-1"></a>  <span class="fu">left_join</span>(required_n <span class="sc">|&gt;</span> dplyr<span class="sc">::</span><span class="fu">select</span>(scenario, subj_n, power, recruit), <span class="at">by =</span> <span class="st">&quot;scenario&quot;</span>) <span class="sc">|&gt;</span></span>
+<span id="cb15-520"><a href="#cb15-520" aria-hidden="true" tabindex="-1"></a>  <span class="fu">transmute</span>(<span class="at">Scenario =</span> scenario,</span>
+<span id="cb15-521"><a href="#cb15-521" aria-hidden="true" tabindex="-1"></a>            <span class="st">`</span><span class="at">Prec%</span><span class="st">`</span> <span class="ot">=</span> scales<span class="sc">::</span><span class="fu">percent</span>(prec, <span class="at">accuracy =</span> <span class="dv">1</span>),</span>
+<span id="cb15-522"><a href="#cb15-522" aria-hidden="true" tabindex="-1"></a>            <span class="st">`</span><span class="at">Difference (ST)</span><span class="st">`</span> <span class="ot">=</span> <span class="fu">round</span>(beta, <span class="dv">2</span>),</span>
+<span id="cb15-523"><a href="#cb15-523" aria-hidden="true" tabindex="-1"></a>            <span class="st">`</span><span class="at">Participants needed</span><span class="st">`</span> <span class="ot">=</span> subj_n,</span>
+<span id="cb15-524"><a href="#cb15-524" aria-hidden="true" tabindex="-1"></a>            <span class="st">`</span><span class="at">Power at that N</span><span class="st">`</span> <span class="ot">=</span> scales<span class="sc">::</span><span class="fu">percent</span>(power, <span class="at">accuracy =</span> <span class="dv">1</span>),</span>
+<span id="cb15-525"><a href="#cb15-525" aria-hidden="true" tabindex="-1"></a>            <span class="st">`</span><span class="at">Participants to recruit</span><span class="st">`</span> <span class="ot">=</span> recruit) <span class="sc">|&gt;</span></span>
+<span id="cb15-526"><a href="#cb15-526" aria-hidden="true" tabindex="-1"></a>  <span class="fu">kable</span>()</span>
+<span id="cb15-527"><a href="#cb15-527" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb15-528"><a href="#cb15-528" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb15-529"><a href="#cb15-529" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb15-530"><a href="#cb15-530" aria-hidden="true" tabindex="-1"></a>Scenarios without an entry did not reach the target within the simulated range; extend <span class="in">`subjects`</span> upwards.</span>
+<span id="cb15-531"><a href="#cb15-531" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb15-534"><a href="#cb15-534" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb15-535"><a href="#cb15-535" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: result-numbers</span></span>
+<span id="cb15-536"><a href="#cb15-536" aria-hidden="true" tabindex="-1"></a><span class="co">#| include: false</span></span>
+<span id="cb15-537"><a href="#cb15-537" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb15-538"><a href="#cb15-538" aria-hidden="true" tabindex="-1"></a>n_for <span class="ot">&lt;-</span> <span class="cf">function</span>(sc) {</span>
+<span id="cb15-539"><a href="#cb15-539" aria-hidden="true" tabindex="-1"></a>  v <span class="ot">&lt;-</span> required_n<span class="sc">$</span>subj_n[required_n<span class="sc">$</span>scenario <span class="sc">==</span> sc]</span>
+<span id="cb15-540"><a href="#cb15-540" aria-hidden="true" tabindex="-1"></a>  <span class="cf">if</span> (<span class="fu">length</span>(v) <span class="sc">==</span> <span class="dv">0</span>) <span class="fu">paste0</span>(<span class="st">&quot;more than &quot;</span>, <span class="fu">max</span>(subjects)) <span class="cf">else</span> <span class="fu">as.character</span>(v)</span>
+<span id="cb15-541"><a href="#cb15-541" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb15-542"><a href="#cb15-542" aria-hidden="true" tabindex="-1"></a>n_pilot <span class="ot">&lt;-</span> required_n<span class="sc">$</span>subj_n[required_n<span class="sc">$</span>scenario <span class="sc">==</span> <span class="st">&quot;Pilot&quot;</span>]</span>
+<span id="cb15-543"><a href="#cb15-543" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb15-544"><a href="#cb15-544" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb15-545"><a href="#cb15-545" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb15-546"><a href="#cb15-546" aria-hidden="true" tabindex="-1"></a>For the pilot effect, <span class="in">`r n_for(&quot;Pilot&quot;)`</span> participants per language reach the criterion. The more optimistic target effects require fewer participants: <span class="in">`r n_for(&quot;Hombert ¼&quot;)`</span> for Hombert ¼, <span class="in">`r n_for(&quot;Hombert ½&quot;)`</span> for Hombert ½, and <span class="in">`r n_for(&quot;Psychoacoustic model&quot;)`</span> for the psychoacoustic model (@tbl-required-n). We base the target sample size on the most conservative scenario, the pilot effect: <span class="in">`r n_for(&quot;Pilot&quot;)`</span> participants per language. Our pilot excluded <span class="in">`r scales::percent(pilot_exclusion, accuracy = 0.1)`</span> of participants; allowing for an exclusion rate of <span class="in">`r exclusion_buffer * 100`</span>%, we set the recruitment target per language to N / (1 − <span class="in">`r exclusion_buffer`</span>) = N × <span class="in">`r 1 / (1 - exclusion_buffer)`</span>, i.e. <span class="in">`r if (length(n_pilot)) ceiling(n_pilot / (1 - exclusion_buffer)) else &quot;–&quot;`</span> participants. With this sample, each language will provide strong evidence for the direction of effects at least as large as the pilot estimate. Smaller effects can still be detected when pooling across languages, as in the confirmatory tests of RQ1.</span>
+<span id="cb15-547"><a href="#cb15-547" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb15-548"><a href="#cb15-548" aria-hidden="true" tabindex="-1"></a><span class="fu"># Session information {.unnumbered}</span></span>
+<span id="cb15-549"><a href="#cb15-549" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb15-550"><a href="#cb15-550" aria-hidden="true" tabindex="-1"></a>::: {.callout-note collapse=&quot;true&quot;}</span>
+<span id="cb15-551"><a href="#cb15-551" aria-hidden="true" tabindex="-1"></a><span class="fu">## R session</span></span>
+<span id="cb15-552"><a href="#cb15-552" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb15-555"><a href="#cb15-555" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb15-556"><a href="#cb15-556" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: session-info</span></span>
+<span id="cb15-557"><a href="#cb15-557" aria-hidden="true" tabindex="-1"></a><span class="co">#| echo: false</span></span>
+<span id="cb15-558"><a href="#cb15-558" aria-hidden="true" tabindex="-1"></a><span class="fu">sessionInfo</span>()</span>
+<span id="cb15-559"><a href="#cb15-559" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb15-560"><a href="#cb15-560" aria-hidden="true" tabindex="-1"></a>:::</span>
 </code><button title="Copy to Clipboard" class="code-copy-button" data-in-quarto-modal><i class="bi"></i></button></pre></div>
 </div></div></div></div></div>
 </div> <!-- /content -->

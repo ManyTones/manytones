@@ -90,8 +90,16 @@ pert_10 <- st(160) - st(140)
 criterion <- 10
 # target: proportion of simulated studies reaching the criterion
 target_power <- 0.95
-# expected participant exclusion rate (pilot: 7 of 40 participants)
+# observed exclusion rate in the pilot (00_data_cleaning) and the buffer used
+# for recruitment
+# >>> FLAG: pilot_exclusion copied from the manuscript (17.9%); check against
+# the data-cleaning supplement
+pilot_exclusion  <- 0.179
 exclusion_buffer <- 0.20
+
+# glissando threshold ('t Hart et al. 1990): a pitch movement is audible as a
+# movement if |rate| >= 0.16 / T^2 ST/s, i.e. |size in ST| x T >= 0.16 ST*s
+glissando_k <- 0.16
 
 # simulation size
 subjects <- seq(10, 80, 10)   # participants per language
@@ -109,17 +117,23 @@ n_workers <- max(1, parallel::detectCores() - 1)
 
 # Reading guide
 
-This document justifies the target sample size per language. It defines the target effects (@sec-targets): the pilot estimate, and three alternatives derived from Hombert (1975) and from a psychoacoustic model of onset pitch (d'Alessandro, Rosset & Rossi 1998). It takes the remaining model parameters (variance components and the participant-specific residual noise) from the pilot (@sec-nuisance), simulates slider responses for a range of sample sizes and analyses each data set with the model planned for the main study (@sec-simulation), and reports the proportion of simulated studies that reach the decision criterion (@sec-results).
+This document justifies the target sample size per language. It states the premise and the critical contrast (@sec-contrast), defines the target effects (@sec-targets): the pilot estimate, and three alternatives derived from Hombert (1975) and from a psychoacoustic model of onset pitch (d'Alessandro, Rosset & Rossi 1998). It takes the remaining model parameters (variance components and the participant-specific residual noise) from the pilot (@sec-nuisance), simulates slider responses for a range of sample sizes and analyses each data set with the model planned for the main study (@sec-simulation), and reports the proportion of simulated studies that reach the decision criterion (@sec-results).
 
 All effects are expressed in semitones (ST) relative to the 150 Hz baseline, or as the proportion of the perturbation that is recovered (Prec%). Code is folded by default; click "Show code" to expand.
 
 # Sample-size justification
 
+## Premise and critical contrast {#sec-contrast}
+
+The critical premise of the study for the sample-size justification is that the direction of small f0 perturbations (falling vs. rising) can be perceived, and detected reliably, within a single data collection site, i.e. within one language.
+
+Our sample should therefore allow us to detect differential pitch perception reliably for a conservatively chosen perturbation that reflects realistic conditions for tonogenesis, as identified by production data. We chose our most favourable slope duration (Δt = 140 ms, in line with the production data of Ting et al.) and our least favourable but realistic CF0 contrast: Δf0 = −10 against +10 Hz (`r round(st(140), 2)` and +`r round(st(160), 2)` ST relative to 150 Hz; a physical contrast of `r round(pert_10, 2)` ST). At 140 ms, this contrast lies at the glissando threshold ('t Hart et al. 1990), where the pitch movement itself just becomes audible: \|size\| × duration is `r round(abs(st(140)) * 0.14, 3)` ST·s for −10 Hz and `r round(st(160) * 0.14, 3)` ST·s for +10 Hz, against a threshold of `r glissando_k` ST·s.
+
+Comparing two conditions instead of the full factorial design simplifies the inferential model, which makes the simulation computationally feasible. The simplified model serves only to justify the sample size per data collection site. Because the confirmatory analyses use all 56 perturbed conditions, the justification is conservative.
+
 ## Target effects {#sec-targets}
 
-The critical contrast is the difference in perceived pitch between a −10 Hz and a +10 Hz onset perturbation at the longest slope duration (140 ms): the smallest perturbation at the most favourable duration. Physically, the two stimuli differ by `r round(pert_10, 2)` ST at onset.
-
-The primary target effect is the pilot estimate of this contrast (@sec-nuisance). Because a pilot estimate is itself uncertain, we additionally simulate three alternative target effects, two derived from the only previous perception study of CF0 with comparable stimuli (Hombert 1975) and one from d'Alessandro et al.'s (1998) psychoacoustic model of the pitch listeners match to the beginning of a short f0 glide.
+No meta-analysis of the perception of CF0 exists, and the only previous study with comparable stimuli tested ten listeners (Hombert 1975). Following Lakens (2022), we therefore justify the sample size with a sensitivity analysis across expected effects from three sources: our pilot data, the original study, and a quantitative psychoacoustic model of the pitch listeners match to the beginning of a short f0 glide (d'Alessandro, Rosset & Rossi 1998). All effects are expressed as the proportion of the `r round(pert_10, 2)`-ST contrast that listeners recover (Prec%). The pilot estimate is the primary target (@sec-nuisance).
 
 ```{r}
 #| label: hombert
@@ -160,7 +174,7 @@ hombert_prec |>
 
 ```
 
-- **Hombert, ½ and ¼.** Hombert's closest matched condition is ±10 Hz at `r hombert_match_dur` ms, in which listeners recovered `r scales::percent(hombert_match, accuracy = 1)` of the perturbation. Because this estimate comes from a single study with ten listeners, and our pilot recovered considerably less, we use half and a quarter of this effect.
+- **Hombert, ½ and ¼.** In Hombert's closest matched condition (±10 Hz at `r hombert_match_dur` ms), listeners recovered `r scales::percent(hombert_match, accuracy = 1)` of the perturbation. Hombert used a 120 Hz reference level, so we transfer the effect as a proportion of the perturbation rather than in semitones. Large replication projects plan for a fraction of a published effect, typically 50% (Camerer et al. 2018), because published effects tend to be inflated, and effects from very small samples are inflated particularly strongly (Gelman & Carlin 2014). We therefore use half (Prec% = `r scales::percent(hombert_match / 2, accuracy = 1)`) and a quarter (Prec% = `r scales::percent(hombert_match / 4, accuracy = 1)`) of Hombert's effect.
 - **Psychoacoustic model.** d'Alessandro et al.'s (1998) weighted time-average model predicts the pitch listeners match to the beginning of a short f0 glide from auditory integration alone, i.e. without speech-specific compensation for coarticulation. Applied to our stimuli (see the descriptive supplement for details and a check against Hombert's data), it predicts that listeners recover `r scales::percent(model_prec, accuracy = 1)` of the critical contrast. This model was fitted to musically trained listeners and overestimates the recovery of Hombert's untrained listeners, so it is the most optimistic of the target effects.
 
 ```{r}
@@ -230,7 +244,7 @@ pilot_prec <- median(par_draws$beta_pilot) / pert_10
 
 ```
 
-The pilot estimate corresponds to a Prec% of `r scales::percent(pilot_prec, accuracy = 1)`. @tbl-targets summarises all target effects.
+**Pilot (primary target).** The full-design pilot model implies a difference of `r round(median(par_draws$beta_pilot), 2)` ST \[95% CrI `r round(quantile(par_draws$beta_pilot, 0.025), 2)`–`r round(quantile(par_draws$beta_pilot, 0.975), 2)`\] between −10 and +10 Hz at 140 ms, i.e. Prec% = `r scales::percent(pilot_prec, accuracy = 1)`. To propagate the uncertainty of this estimate, each simulated data set uses one draw from its posterior distribution. Pilot estimates can be biased upwards when studies are followed up selectively (Albers & Lakens 2018). However, our pilot yields the smallest of the target effects, so planning around it is conservative. @tbl-targets summarises all target effects.
 
 ```{r}
 #| label: tbl-targets
@@ -250,9 +264,9 @@ For the pilot scenario, each simulated data set uses a posterior draw of the eff
 
 ## Simulation {#sec-simulation}
 
-**Data generation.** For each target effect and each sample size (`r min(subjects)`–`r max(subjects)` participants per language, in steps of `r diff(subjects)[1]`), we simulate `r n_sims` data sets of the critical contrast with `r rep_n` presentations per stimulus. Each simulated participant receives a random intercept and effect (correlated as in the pilot) and a residual SD drawn from the pilot's distribution of participant residual SDs. A continuous percept is drawn for every trial and recorded as the nearest slider position (5 Hz steps, 100–200 Hz), exactly as the slider would record it. The simulated data therefore reproduce the discreteness of the responses, the share of midpoint responses and the differences between consistent and noisy participants.
+**Data generation.** All parameters other than the fixed target effects are taken jointly from the posterior of the full-design pilot model (@sec-nuisance); as Lakens (2022) notes, variance components for hierarchical designs typically have to come from earlier data. For each target effect and each sample size (`r min(subjects)`–`r max(subjects)` participants per language, in steps of `r diff(subjects)[1]`), we simulate `r n_sims` data sets of the critical contrast with `r rep_n` presentations per stimulus. Each simulated participant receives a random intercept and effect (correlated as in the pilot) and a residual SD drawn from the pilot's distribution of participant residual SDs. A continuous percept is drawn for every trial and recorded as the nearest slider position (5 Hz steps, 100–200 Hz), exactly as the slider would record it. The simulated data therefore reproduce the discreteness of the responses, the share of midpoint responses and the differences between consistent and noisy participants.
 
-**Analysis.** Each simulated data set is analysed with the model planned for the main study: the discrete Gaussian with a residual scale by participant, by-participant random intercepts and slopes, and the priors of the pilot model (script 02). We compute the evidence ratio for a positive difference, i.e. the posterior probability of a positive difference divided by that of a negative difference (`brms::hypothesis()`). A simulated study counts as successful if the evidence ratio exceeds `r criterion`.
+**Analysis.** Each simulated data set is analysed with the model planned for the main study: the discrete Gaussian with a residual scale by participant and by-participant random intercepts and slopes. The priors are those of the pilot model (script 02): Cauchy(0, 0.38) for the contrast and the by-participant SDs (half the difference implied by Rossi's one-third approximation), Cauchy(0, 2) for the intercept, and the residual-scale priors of the standard model (see `discrete_helpers.R`). We compute the evidence ratio for a positive difference, i.e. the posterior probability that the difference is positive divided by the posterior probability that it is negative (`brms::hypothesis()`). A simulated study counts as successful if the evidence ratio exceeds `r criterion` ("strong evidence"). We determine the smallest sample size at which at least `r target_power * 100`% of the simulated studies are successful (Lakens 2022).
 
 ```{r}
 #| label: simulate-data-function
@@ -484,6 +498,20 @@ targets |>
 ```
 
 Scenarios without an entry did not reach the target within the simulated range; extend `subjects` upwards.
+
+```{r}
+#| label: result-numbers
+#| include: false
+
+n_for <- function(sc) {
+  v <- required_n$subj_n[required_n$scenario == sc]
+  if (length(v) == 0) paste0("more than ", max(subjects)) else as.character(v)
+}
+n_pilot <- required_n$subj_n[required_n$scenario == "Pilot"]
+
+```
+
+For the pilot effect, `r n_for("Pilot")` participants per language reach the criterion. The more optimistic target effects require fewer participants: `r n_for("Hombert ¼")` for Hombert ¼, `r n_for("Hombert ½")` for Hombert ½, and `r n_for("Psychoacoustic model")` for the psychoacoustic model (@tbl-required-n). We base the target sample size on the most conservative scenario, the pilot effect: `r n_for("Pilot")` participants per language. Our pilot excluded `r scales::percent(pilot_exclusion, accuracy = 0.1)` of participants; allowing for an exclusion rate of `r exclusion_buffer * 100`%, we set the recruitment target per language to N / (1 − `r exclusion_buffer`) = N × `r 1 / (1 - exclusion_buffer)`, i.e. `r if (length(n_pilot)) ceiling(n_pilot / (1 - exclusion_buffer)) else "–"` participants. With this sample, each language will provide strong evidence for the direction of effects at least as large as the pilot estimate. Smaller effects can still be detected when pooling across languages, as in the confirmatory tests of RQ1.
 
 # Session information {.unnumbered}
 
